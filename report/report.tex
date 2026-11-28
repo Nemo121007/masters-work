@@ -24,7 +24,6 @@
 \usepackage{float}
 \usepackage{booktabs}
 \usepackage{array}
-\usepackage{longtable}
 \makeatletter
 \renewcommand\@biblabel[1]{#1.}
 % \paragraph --- отдельной строкой: положительный отступ после заголовка, текст после него --- новый абзац.
@@ -103,78 +102,16 @@
 
 	\section{Обозначения}
 
-	\begin{longtable}{>{$}l<{$} p{0.55\textwidth} >{\raggedright\arraybackslash}p{0.14\textwidth}}
-		\toprule
-		\text{Обозначение} & Смысл & Единицы \\
-		\midrule
-		\endhead
-		a & большая полуось эллипсоида WGS-84 & м \\
-		A & множество аномалий выборки, $A=\{i:\ l_i=1\}$ & --- \\
-		b_m, e_m & первая и последняя точки $m$-го эпизода аномалии & --- \\
-		d_i & отклонение между точками заполненных траекторий & м \\
-		d_{\max} & максимальное отклонение & м \\
-		\mathrm{DL}_{\text{оп}} & операционная ошибка длины & м \\
-		f & сжатие эллипсоида WGS-84 & --- \\
-		F_i, H & матрицы перехода и измерения фильтра Калмана & --- \\
-		h_i & высота точки над эллипсоидом & м \\
-		i & номер записи ряда & --- \\
-		i^-, i^+ & ближайшие к удалённой точке $i$ точки штатного хода слева и справа: по разметке --- в эталонной траектории, по предсказанию --- в предсказанной & --- \\
-		i_{\min}, i_{\max} & номера первой и последней записи с $l_i=0$ до обрезки & --- \\
-		I & единичная матрица $2\times2$ & --- \\
-		j_m & первая точка $m$-го эпизода с оценкой, отнесённая моделью к аномалии & --- \\
-		k_1, k_2 & первая и последняя точки обучающей выборки & --- \\
-		k_3, k_4 & первая и последняя точки тестовой выборки & --- \\
-		l_i & бинарный статус точки по разметке: $l_i=0$ --- штатный ход, $l_i=1$ --- аномалия & --- \\
-		\hat l_i & статус точки, предсказанный моделью & --- \\
-		L & длина заполненной траектории & м \\
-		L_{\mathrm{ref}}, L_{\mathrm{pred}} & длины заполненных эталонной и предсказанной траекторий & м \\
-		L_{\text{оп}} & длина ломаной по точкам штатного хода без восстановления положения & м \\
-		M & число записей исходного ряда & --- \\
-		\mathrm{MCC}^* & наибольший MCC по кандидатам порога & --- \\
-		n & число точек выборки & --- \\
-		N & число точек ряда после предобработки & --- \\
-		\mathbf p_i & положение точки, $(x_i,y_i)$ & м \\
-		\tilde{\mathbf p}_i & восстановленное положение удалённой точки & м \\
-		P_{i\mid i-1}, P_{i\mid i} & ковариация ошибки состояния до и после учёта измерения $\mathbf z_i$ & --- \\
-		q & первая точка после начала или перезапуска прогноза & --- \\
-		Q_i & ковариация шума движения & --- \\
-		r(\varphi) & радиус кривизны первого вертикала эллипсоида на широте $\varphi$ & м \\
-		R & ковариация шума измерения, $R=\sigma_{\mathrm{meas}}^2 I$ & м$^2$ \\
-		s_i & оценка аномальности точки: чем больше, тем аномальнее & зависит от модели \\
-		S_i & ковариация инновации & м$^2$ \\
-		\mathit{sat}_i & число спутников, видимых приёмником GPS; в работе не используется & --- \\
-		t_i & время записи & с \\
-		T & матрица поворота ECEF $\to$ ENU & --- \\
-		u_i & координата точки вверх в системе ENU & м \\
-		U & множество точек без оценки & --- \\
-		v^x_i, v^y_i & скорость на восток и на север & м/с \\
-		v_{\max} & наибольшая скорость между соседними точками штатного хода обучающей выборки & м/с \\
-		\mathbf w_i & шум движения & --- \\
-		x_i & координата точки на восток в плоскости ENU & м \\
-		x^{\mathrm{ref}}_i, y^{\mathrm{ref}}_i & координаты заполненной эталонной траектории & м \\
-		x^{\mathrm{pred}}_i, y^{\mathrm{pred}}_i & координаты заполненной предсказанной траектории & м \\
-		\mathbf x_i, \hat{\mathbf x}_{i\mid i-1}, \hat{\mathbf x}_{i\mid i} & состояние фильтра, его прогноз и оценка после учёта измерения $\mathbf z_i$ & м; м/с \\
-		X_i, Y_i, Z_i & координаты точки в системе ECEF & м \\
-		y_i & координата точки на север в плоскости ENU & м \\
-		\mathbf z_i, \tilde{\mathbf z}_i & измерение и инновация & м \\
-		\delta_m & задержка обнаружения $m$-го эпизода & с \\
-		\Delta t_i & интервал времени между точками, $\Delta t_i=t_i-t_{i-1}$ & с \\
-		\lambda_i & долгота в системе WGS-84 & градусы \\
-		\boldsymbol\nu_i & шум измерения & м \\
-		\sigma_{\mathrm{acc}}, \sigma_{\mathrm{meas}} & СКО ускорения и шума измерения & м/с$^2$; м \\
-		\tau & порог оценки аномальности & как у $s_i$ \\
-		\varphi_i & широта в системе WGS-84 & градусы \\
-		(\varphi_0,\lambda_0) & начало координат ENU --- первая точка ряда & градусы \\
-		\chi^2_{0.999}(2) & квантиль уровня 0.999 распределения $\chi^2$ с двумя степенями свободы & --- \\
-		\bottomrule
-	\end{longtable}
-
 	\begin{description}
 		\item[DL] (distance loss) --- ошибка длины траектории.
 		\item[ECEF] (Earth-Centered, Earth-Fixed) --- декартова система координат с началом в центре масс Земли.
 		\item[ENU] (East--North--Up) --- локальная прямоугольная система координат с осями на восток, на север и вверх.
+		\item[FN] (false negative) --- пропуск аномалии.
+		\item[FP] (false positive) --- ложное срабатывание.
 		\item[MCC] (Matthews correlation coefficient) --- коэффициент корреляции Мэттьюса.
 		\item[RMSE] (root mean square error) --- среднеквадратичное отклонение.
+		\item[TN] (true negative) --- верно распознанная точка штатного хода.
+		\item[TP] (true positive) --- верно обнаруженная аномалия.
 		\item[WGS-84] (World Geodetic System 1984) --- всемирная геодезическая система 1984~года.
 	\end{description}
 
@@ -206,7 +143,7 @@
 		\item Обрезка: остаются записи $i_{\min}\le i\le i_{\max}$, где $i_{\min}$ и $i_{\max}$ --- номера первой и последней записи с $l_i=0$.
 		Истинное положение судна в точке аномалии восстанавливается только между точками штатного хода, поэтому аномалии на краях ряда отбрасываются.
 	\end{enumerate}
-	После предобработки точки перенумеровываются: $i=0,\ldots,N-1$.
+	После предобработки остаётся $N$ точек, они перенумеровываются: $i=0,\ldots,N-1$.
 
 	\section{Переход в локальную систему координат}
 
@@ -214,7 +151,7 @@
 
 	\subsection{WGS-84}
 
-	WGS-84 задаёт эллипсоид вращения с большой полуосью $a=6\,378\,137$~м и сжатием $f=\frac{1}{298.257223563}$.
+	WGS-84 задаёт эллипсоид вращения с большой полуосью $a=6\,378\,137$~м и сжатием $f=\frac{1}{298.257}$.
 	Положение точки задаётся геодезическими координатами: широтой $\varphi$, долготой $\lambda$ и высотой $h$ над эллипсоидом.
 	Высоты в телеметрии нет: $h_i=0$.
 
@@ -226,9 +163,9 @@
 	\begin{align*}
 		X_i &= r(\varphi_i)\cos\varphi_i\cos\lambda_i,\\
 		Y_i &= r(\varphi_i)\cos\varphi_i\sin\lambda_i,\\
-		Z_i &= r(\varphi_i)\,(1-f)^2\sin\varphi_i,
+		Z_i &= r(\varphi_i)\,(1-e^2)\sin\varphi_i,
 	\end{align*}
-	где $r(\varphi)=\frac{a}{\sqrt{1-f(2-f)\sin^2\varphi}}$.
+	где $r(\varphi)=\frac{a}{\sqrt{1-e^2\sin^2\varphi}}$, $e^2=f(2-f)$.
 
 	\subsection{ENU}
 
@@ -237,14 +174,15 @@
 	Координаты точки в ENU --- повёрнутое смещение от начала координат в ECEF:
 	\[
 		\begin{pmatrix}x_i\\ y_i\\ u_i\end{pmatrix}
-		= T\begin{pmatrix}X_i-X_0\\ Y_i-Y_0\\ Z_i-Z_0\end{pmatrix},\qquad
-		T=\begin{pmatrix}
+		= \mathbf R\begin{pmatrix}X_i-X_0\\ Y_i-Y_0\\ Z_i-Z_0\end{pmatrix},\qquad
+		\mathbf R=\begin{pmatrix}
 			-\sin\lambda_0 & \cos\lambda_0 & 0\\
 			-\sin\varphi_0\cos\lambda_0 & -\sin\varphi_0\sin\lambda_0 & \cos\varphi_0\\
 			\cos\varphi_0\cos\lambda_0 & \cos\varphi_0\sin\lambda_0 & \sin\varphi_0
 		\end{pmatrix}.
 	\]
-	Матрица $T$ ортогональна: она поворачивает оси, не меняя масштаба.
+	где $(X_0,Y_0,Z_0)$ --- координаты начала ENU в ECEF, $u_i$ --- координата вверх.
+	Матрица $\mathbf R$ ортогональна: она поворачивает оси, не меняя масштаба.
 	Компонента $u_i$ отбрасывается, так как судно движется по поверхности: модели и метрики используют плоскость ENU с координатами $x_i$ (восток) и $y_i$ (север).
 
 	\section{Обучающая и тестовая выборки}
@@ -281,7 +219,16 @@
 
 	\subsection{Метрики классификации}
 
-	Метрики классификации считаются только по точкам с оценкой, $i\notin U$.
+	Метрики классификации считаются только по точкам с оценкой:
+	\[
+		TP=\bigl|\{i\notin U:\ l_i=1,\ \hat l_i=1\}\bigr|,\qquad
+		FP=\bigl|\{i\notin U:\ l_i=0,\ \hat l_i=1\}\bigr|,
+	\]
+	\[
+		FN=\bigl|\{i\notin U:\ l_i=1,\ \hat l_i=0\}\bigr|,\qquad
+		TN=\bigl|\{i\notin U:\ l_i=0,\ \hat l_i=0\}\bigr|
+	\]
+	--- число верно обнаруженных аномалий, ложных срабатываний, пропусков и верно распознанных точек штатного хода.
 	\[
 		\mathrm{Precision}=\frac{TP}{TP+FP},\qquad
 		\mathrm{Recall}=\frac{TP}{TP+FN},
@@ -330,7 +277,7 @@
 
 	\subsection{Задержка обнаружения}
 
-	Эпизод аномалии --- максимальный непрерывный участок точек с $l_i=1$; $b_m$ и $e_m$ --- его первая и последняя точки.
+	Эпизод аномалии --- максимальный непрерывный участок точек с $l_i=1$; $b_m$ и $e_m$ --- первая и последняя точки $m$-го эпизода.
 	Задержка обнаружения эпизода --- время от его начала до первой точки с оценкой, отнесённой моделью к аномалии:
 	\[
 		\delta_m=t_{j_m}-t_{b_m},\qquad j_m=\min\{j\in[b_m,e_m]:\ j\notin U,\ \hat l_j=1\}.
@@ -375,23 +322,24 @@
 
 	Состояние $\mathbf x_i=(x_i,y_i,v^x_i,v^y_i)^{\mathsf T}$ меняется по модели постоянной скорости, измерение --- положение точки, $\mathbf z_i=\mathbf p_i$:
 	\[
-		\mathbf x_i=F_i\mathbf x_{i-1}+\mathbf w_i,\qquad
-		\mathbf z_i=H\mathbf x_i+\boldsymbol\nu_i,
+		\mathbf x_i=\mathbf F_i\mathbf x_{i-1}+\mathbf w_i,\qquad
+		\mathbf z_i=\mathbf H\mathbf x_i+\boldsymbol\nu_i,
 	\]
 	\[
-		F_i=\begin{pmatrix}I&\Delta t_i I\\ 0&I\end{pmatrix},\qquad
-		Q_i=\sigma_{\mathrm{acc}}^2\begin{pmatrix}\frac{\Delta t_i^4}{4}I&\frac{\Delta t_i^3}{2}I\\[2pt] \frac{\Delta t_i^3}{2}I&\Delta t_i^2 I\end{pmatrix},\qquad
-		H=\begin{pmatrix}I&0\end{pmatrix},\qquad
-		R=\sigma_{\mathrm{meas}}^2 I,
+		\mathbf F_i=\begin{pmatrix}\mathbf I&\Delta t_i \mathbf I\\ \mathbf 0&\mathbf I\end{pmatrix},\qquad
+		\mathbf Q_i=\sigma_{\mathrm{acc}}^2\begin{pmatrix}\frac{\Delta t_i^4}{4}\mathbf I&\frac{\Delta t_i^3}{2}\mathbf I\\[2pt] \frac{\Delta t_i^3}{2}\mathbf I&\Delta t_i^2 \mathbf I\end{pmatrix},\qquad
+		\mathbf H=\begin{pmatrix}\mathbf I&\mathbf 0\end{pmatrix},\qquad
+		\mathbf R=\sigma_{\mathrm{meas}}^2 \mathbf I,
 	\]
-	где $I$ --- единичная матрица $2\times2$, $\Delta t_i=t_i-t_{i-1}$, $v^x_i$ и $v^y_i$ --- скорость на восток и на север, $\mathbf w_i$ и $\boldsymbol\nu_i$ --- гауссовские шумы движения и измерения с ковариациями $Q_i$ и $R$.
+	где $\mathbf F_i$ и $\mathbf H$ --- матрицы перехода и измерения, $\mathbf I$ --- единичная матрица $2\times2$, $\Delta t_i=t_i-t_{i-1}$, $v^x_i$ и $v^y_i$ --- скорость на восток и на север, $\mathbf w_i$ и $\boldsymbol\nu_i$ --- гауссовские шумы движения и измерения с ковариациями $\mathbf Q_i$ и $\mathbf R$, $\sigma_{\mathrm{acc}}$ и $\sigma_{\mathrm{meas}}$ --- стандартные отклонения ускорения и шума измерения.
 
-	Оценка аномальности --- квадрат нормированной инновации, то есть отклонения измерения от прогноза $\hat{\mathbf x}_{i\mid i-1}$ с ковариацией $P_{i\mid i-1}$:
+	Оценка аномальности --- квадрат нормированной инновации, то есть отклонения измерения от прогноза $\hat{\mathbf x}_{i\mid i-1}$ с ковариацией $\mathbf P_{i\mid i-1}$:
 	\[
-		s_i=\tilde{\mathbf z}_i^{\mathsf T}S_i^{-1}\tilde{\mathbf z}_i,\qquad
-		\tilde{\mathbf z}_i=\mathbf z_i-H\hat{\mathbf x}_{i\mid i-1},\qquad
-		S_i=HP_{i\mid i-1}H^{\mathsf T}+R.
+		s_i=\tilde{\mathbf z}_i^{\mathsf T}\mathbf S_i^{-1}\tilde{\mathbf z}_i,\qquad
+		\tilde{\mathbf z}_i=\mathbf z_i-\mathbf H\hat{\mathbf x}_{i\mid i-1},\qquad
+		\mathbf S_i=\mathbf H\mathbf P_{i\mid i-1}\mathbf H^{\mathsf T}+\mathbf R,
 	\]
+	где $\tilde{\mathbf z}_i$ --- инновация, $\mathbf S_i$ --- её ковариация.
 	Отвергнутая точка ($\hat l_i=1$) состояние не обновляет: следующий прогноз строится от последней принятой точки.
 
 	\paragraph{Время и точки без оценки}
@@ -402,7 +350,7 @@
 	Начальное состояние строится по первым двум точкам $q$ и $q+1$ после начала или перезапуска прогноза, они остаются без оценки:
 	\[
 		\hat{\mathbf x}_{q+1\mid q+1}=\begin{pmatrix}\mathbf z_{q+1}\\ \frac{\mathbf z_{q+1}-\mathbf z_q}{\Delta t_{q+1}}\end{pmatrix},\qquad
-		P_{q+1\mid q+1}=\begin{pmatrix}R&\frac{R}{\Delta t_{q+1}}\\[2pt] \frac{R}{\Delta t_{q+1}}&\frac{2R}{\Delta t_{q+1}^2}\end{pmatrix}.
+		\mathbf P_{q+1\mid q+1}=\begin{pmatrix}\mathbf R&\frac{\mathbf R}{\Delta t_{q+1}}\\[2pt] \frac{\mathbf R}{\Delta t_{q+1}}&\frac{2\mathbf R}{\Delta t_{q+1}^2}\end{pmatrix}.
 	\]
 	Из точек с одинаковым временем остаётся первая, остальные --- без оценки.
 
