@@ -24,7 +24,7 @@ from app.anomaly_research.protocol import (  # noqa: E402  pylint: disable=wrong
     result_rows,
     sample_mask,
     save_results,
-    select_score_threshold,
+    _mcc_curve,
     summary_table,
     train_end_s,
 )
@@ -88,7 +88,10 @@ def run_job(variant: str, regime: str, vessel: str, stands: str, train_share: fl
     weights = np.concatenate([np.full(len(part), 1.0 / len(part)) for part in parts]) * len(y_train)
     model = HistGradientBoostingClassifier(max_iter=200, random_state=SEED)
     model.fit(pd.concat(parts), y_train, sample_weight=weights)
-    tau = select_score_threshold([(model.predict_proba(part)[:, 1], truth) for part, truth in zip(parts, labels)], 100)
+    # Сетка вероятностей, а не квантили: у переобученной модели квантили обучающих вероятностей вырождаются в 0 и 1.
+    grid = np.linspace(0.02, 0.98, 49)
+    curves = [_mcc_curve(model.predict_proba(part)[:, 1], truth, grid) for part, truth in zip(parts, labels)]
+    tau = float(grid[int(np.argmax(np.sum(curves, axis=0)))])
     track = dev_track(vessel, stands)
     frame = table(vessel, stands, sensors)
     probability = model.predict_proba(frame if columns is None else frame[columns])[:, 1]
