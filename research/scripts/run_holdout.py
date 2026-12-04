@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import sys
-from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -57,10 +56,15 @@ DUAL_GRID = [
 ]
 
 
-@lru_cache(maxsize=None)
+_FULL_TRACKS: dict[tuple[str, str], Track] = {}
+
+
 def full_track(vessel: str, stands: str) -> Track:
-    """Весь ряд судна: часть разработки и отложенная часть."""
-    return load_track(vessel, part="all", stands=stands, allow_holdout=True)
+    """Весь ряд судна: часть разработки и отложенная часть (кэш в процессе)."""
+    key = (vessel, stands)
+    if key not in _FULL_TRACKS:
+        _FULL_TRACKS[key] = load_track(vessel, part="all", stands=stands, allow_holdout=True)
+    return _FULL_TRACKS[key]
 
 
 def train_tracks(regime: str, vessel: str, stands: str) -> list[Track]:
