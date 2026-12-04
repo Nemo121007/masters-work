@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from app.anomaly_research.data import Track
+from app.anomaly_research.filters import dual_kalman_detector
 from app.anomaly_research.kinematic import MAX_LOOKAHEAD_S, neighbor_speeds, support_share, trust_automaton
 
 LAGS = (1, 2, 3, 5, 10, 20, 30)
@@ -132,18 +133,8 @@ def build_features(track: Track, lookahead: bool = True, sensors: bool = True) -
     return frame.fillna(MISSING_VALUE).astype(np.float32)
 
 
-def automaton_features(track: Track) -> pd.DataFrame:
-    """Признаки автомата доверия: решение, время и скорость от последней доверенной точки.
-
-    Автомат использует будущее окно 120 с, поэтому признаки относятся к группе с задержкой решения.
-
-    Args:
-        track: Ряд судна.
-
-    Returns:
-        Таблица (N, 3), ``np.float32``.
-    """
-    rejected, _ = trust_automaton(track)
+def _detector_features(track: Track, rejected: np.ndarray, prefix: str) -> pd.DataFrame:
+    """Признаки по решению детектора: решение, время, расстояние и скорость от последней принятой точки."""
     index = np.arange(len(track))
     last_accepted = np.maximum.accumulate(np.where(~rejected, index, -1))
     previous = np.r_[-1, last_accepted[:-1]]
@@ -153,10 +144,42 @@ def automaton_features(track: Track) -> pd.DataFrame:
     distance = np.where(valid, np.hypot(track.x_m - track.x_m[anchor], track.y_m - track.y_m[anchor]), np.nan)
     frame = pd.DataFrame(
         {
-            "auto_rejected": rejected.astype(np.float64),
-            "auto_elapsed": np.log1p(elapsed),
-            "auto_speed": np.log1p(distance / np.maximum(elapsed, 1.0)),
-            "auto_distance": np.log1p(distance),
+            f"{prefix}_rejected": rejected.astype(np.float64),
+            f"{prefix}_elapsed": np.log1p(elapsed),
+            f"{prefix}_speed": np.log1p(distance / np.maximum(elapsed, 1.0)),
+            f"{prefix}_distance": np.log1p(distance),
+            f"{prefix}_share30": pd.Series(rejected.astype(np.float64)).rolling(30, min_periods=1).mean().to_numpy(),
         }
     )
     return frame.fillna(MISSING_VALUE).astype(np.float32)
+
+
+def automaton_features(track: Track) -> pd.DataFrame:
+    """Признаки автомата доверия: решение, время и скорость от последней доверенной точки.
+
+    Автомат использует будущее окно 120 с, поэтому признаки относятся к группе с задержкой решения.
+
+    Args:
+        track: Ряд судна.
+
+    Returns:
+        Таблица (N, 5), ``np.float32``.
+    """
+    rejected, _ = trust_automaton(track)
+    return _detector_features(track, rejected, "auto")
+
+
+def dual_features(track: Track) -> pd.DataFrame:
+    """Признаки двойного фильтра Калмана (параметры по умолчанию, смена доверенного состояния после 30 точек).
+
+    Решение двойного фильтра по точке уточняется задним числом в пределах 5 минут, поэтому признаки относятся
+    к группе с задержкой решения.
+
+    Args:
+        track: Ряд судна.
+
+    Returns:
+        Таблица (N, 5), ``np.float32``.
+    """
+    rejected, _ = dual_kalman_detector(track, switch_points=30)
+    return _detector_features(track, rejected, "dual")
