@@ -182,3 +182,78 @@ def summary_table(rows: list[dict[str, object]], sample: str = "val", stands: st
     )
     wide[("mcc", "mean")] = wide["mcc"].mean(axis=1)
     return wide.round(3)
+
+
+def _mcc_curve(scores: np.ndarray, truth: np.ndarray, candidates: np.ndarray) -> np.ndarray:
+    """MCC правила «оценка больше порога» для каждого кандидата; точки без оценки не учитываются."""
+    finite = np.isfinite(scores)
+    values, labels = scores[finite], truth[finite]
+    order = np.argsort(values)
+    values, labels = values[order], labels[order]
+    positives_below = np.concatenate(([0], np.cumsum(labels)))
+    position = np.searchsorted(values, candidates, side="right")
+    fn = positives_below[position].astype(np.float64)
+    tn = position - fn
+    tp = labels.sum() - fn
+    fp = (values.size - position) - tp
+    denominator = np.sqrt((tp + fp) * (tp + fn) * (tn + fp) * (tn + fn))
+    return np.where(denominator > 0, (tp * tn - fp * fn) / np.where(denominator > 0, denominator, 1.0), 0.0)
+
+
+def select_score_threshold(parts: list[tuple[np.ndarray, np.ndarray]], n_candidates: int = 400) -> float:
+    """Порог оценки аномальности с наибольшим средним MCC по обучающим рядам.
+
+    Args:
+        parts: По обучающим рядам — оценки (NaN — без оценки) и маска эталонных аномалий.
+        n_candidates: Число кандидатов — квантилей объединённых оценок.
+
+    Returns:
+        Порог; решение — «оценка больше порога».
+    """
+    pooled = np.concatenate([scores[np.isfinite(scores)] for scores, _ in parts])
+    candidates = np.unique(np.quantile(pooled, np.linspace(0.0, 1.0, n_candidates)))
+    total = np.zeros(candidates.size)
+    for scores, truth in parts:
+        total += _mcc_curve(scores, truth, candidates)
+    return float(candidates[int(np.argmax(total))])
+
+
+def score_rows(
+    method: str,
+    family: str,
+    stands: str,
+    scores: dict[str, np.ndarray],
+    decided: Optional[dict[str, np.ndarray]] = None,
+    note: str = "",
+) -> list[dict[str, object]]:
+    """Строки результатов метода с оценкой аномальности: порог подбирается в режимах ``lovo`` и ``own``.
+
+    Оценка считается без разметки; от разметки зависит только порог.
+
+    Args:
+        method: Название метода.
+        family: Семейство методов.
+        stands: Режим стоянок.
+        scores: По судам — оценки аномальности на части разработки (NaN — точка без оценки).
+        decided: По судам — моменты решения, с; ``None`` — в момент точки.
+        note: Пояснение (параметры).
+
+    Returns:
+        Строки таблицы результатов.
+    """
+    rows = []
+    for vessel, values in scores.items():
+        track = dev_track(vessel, stands)
+        scored = np.isfinite(values)
+        moments = None if decided is None else decided[vessel]
+        lovo_parts = [(scores[other], dev_track(other, stands).truth) for other in other_sets(vessel) if other in scores]
+        train = sample_mask(track, "train")
+        for regime, parts in (("lovo", lovo_parts), ("own", [(values[train], track.truth[train])])):
+            if not parts or all(not truth.any() for _, truth in parts):
+                continue
+            tau = select_score_threshold(parts)
+            predicted = np.where(scored, values, -np.inf) > tau
+            rows += result_rows(
+                method, family, regime, stands, track, predicted, scored, moments, f"{note}; порог {tau:.4g}"
+            )
+    return rows

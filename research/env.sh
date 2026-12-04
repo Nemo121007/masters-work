@@ -13,3 +13,5 @@ export MPLBACKEND=Agg
 export OMP_NUM_THREADS=5
 mkdir -p "$TMPDIR" "$PIP_CACHE_DIR" "$TORCH_HOME" "$HF_HOME" "$XDG_CACHE_HOME" "$MPLCONFIGDIR" "$NUMBA_CACHE_DIR"
 source "$PROJECT_ROOT/.venv/bin/activate"
+# Предел виртуальной памяти на процесс — 12 ГБ: ошибка в расчёте не должна занять память общей машины.
+ulimit -v 12582912
