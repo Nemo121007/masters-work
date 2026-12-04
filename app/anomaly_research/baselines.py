@@ -100,7 +100,9 @@ def median_filter_mask(track: Track) -> np.ndarray:
             # Как в ИС: точка с тем же временем принимается без проверки и становится опорной.
             prev_lat, prev_lon, prev_cos = lat_rad[k], lon_rad[k], cos_lat[k]
             continue
-        chord = sin((lat_rad[k] - prev_lat) / 2.0) ** 2 + prev_cos * cos_lat[k] * sin((lon_rad[k] - prev_lon) / 2.0) ** 2
+        chord = (
+            sin((lat_rad[k] - prev_lat) / 2.0) ** 2 + prev_cos * cos_lat[k] * sin((lon_rad[k] - prev_lon) / 2.0) ** 2
+        )
         distance_m = 2.0 * MEDIAN_EARTH_RADIUS_M * asin(sqrt(min(max(chord, 0.0), 1.0)))
         if distance_m / (dt_s + held_s) > MEDIAN_MAX_SPEED_MPS and dt_s < MEDIAN_MAX_GAP_S:
             rejected[k] = True
@@ -145,7 +147,9 @@ def heuristic_filter_mask(track: Track) -> np.ndarray:
         left, right = kept[alive_idx[:-1]], kept[alive_idx[1:]]
         pair_m = haversine_m(lat[ends[left]], lon[ends[left]], lat[starts[right]], lon[starts[right]], radius)
         pair_dt = time_s[starts[right]] - time_s[ends[left]]
-        too_fast = np.where(pair_dt > 0, pair_m / np.where(pair_dt > 0, pair_dt, 1.0), 0.0) > HEURISTIC_MAX_EDGE_SPEED_MPS
+        too_fast = (
+            np.where(pair_dt > 0, pair_m / np.where(pair_dt > 0, pair_dt, 1.0), 0.0) > HEURISTIC_MAX_EDGE_SPEED_MPS
+        )
         exceeded = np.zeros(alive_idx.size, dtype=bool)
         exceeded[1:] |= too_fast
         exceeded[:-1] |= too_fast
@@ -440,6 +444,7 @@ def interval_decided_at(time_s: np.ndarray, change: np.ndarray) -> np.ndarray:
     return time_s[np.minimum(interval_end[ids] + 1, time_s.size - 1)]
 
 
+# pylint: disable=unsubscriptable-object
 def frozen_interval_mask(track: Track, change: np.ndarray, min_points: int) -> np.ndarray:
     """Разметка по длине интервала с правилом застывшей позиции.
 
@@ -568,9 +573,7 @@ def fit_kalman_baseline(tracks: list[Track], max_candidates: int = 80) -> dict[s
         candidates = candidates[np.round(np.linspace(0, candidates.size - 1, max_candidates)).astype(int)]
     candidates = np.unique(np.r_[candidates, KALMAN_CHI999])
     runs = [kalman_detect(track, sigma_acc, sigma_meas, speed_limit, candidates) for track in tracks]
-    tau, _ = select_by_band(
-        candidates, tracks, [run[1] for run in runs], [~np.isnan(run[0]) for run in runs]
-    )
+    tau, _ = select_by_band(candidates, tracks, [run[1] for run in runs], [~np.isnan(run[0]) for run in runs])
     changes = [kalman_change_points(track, sigma_acc, sigma_meas, tau) for track in tracks]
     delay_masks = [np.stack([short_interval_mask(change, int(d)) for d in DELAY_GRID]) for change in changes]
     min_points, _ = select_by_band(DELAY_GRID.astype(float), tracks, delay_masks)

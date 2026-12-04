@@ -78,7 +78,9 @@ def evaluate_job(vessel: str, stands: str, fitted: dict[str, dict[str, float]]) 
 
 def main() -> None:
     """Подбирает параметры, считает метрики и печатает сводку."""
-    jobs = [(regime, vessel, stands) for stands in ("keep", "drop") for regime in ("lovo", "own") for vessel in LABELED_SETS]
+    jobs = [
+        (regime, vessel, stands) for stands in ("keep", "drop") for regime in ("lovo", "own") for vessel in LABELED_SETS
+    ]
     fits = Parallel(n_jobs=5)(delayed(fit_job)(*job) for job in jobs)
     fitted: dict[tuple[str, str], dict[str, dict[str, float]]] = {}
     for regime, vessel, stands, params in fits:
@@ -86,7 +88,9 @@ def main() -> None:
         fitted.setdefault((vessel, stands), {"zero": dict(baselines.REFERENCE_KALMAN)})[regime] = params
     with open(RESULTS_DIR / "baselines_params.json", "w", encoding="utf-8") as file:
         json.dump({f"{vessel}|{stands}": value for (vessel, stands), value in fitted.items()}, file, indent=1)
-    parts = Parallel(n_jobs=5)(delayed(evaluate_job)(vessel, stands, value) for (vessel, stands), value in fitted.items())
+    parts = Parallel(n_jobs=5)(
+        delayed(evaluate_job)(vessel, stands, value) for (vessel, stands), value in fitted.items()
+    )
     rows = [row for part in parts for row in part]
     print("Результаты:", save_results(rows, "baselines"))
     for stands in ("keep", "drop"):

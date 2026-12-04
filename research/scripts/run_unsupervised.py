@@ -17,9 +17,18 @@ from sklearn.preprocessing import RobustScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from app.anomaly_research.data import LABELED_SETS, UNLABELED_SETS, load_track  # noqa: E402  pylint: disable=wrong-import-position
+from app.anomaly_research.data import (
+    LABELED_SETS,
+    UNLABELED_SETS,
+    load_track,
+)  # noqa: E402  pylint: disable=wrong-import-position
 from app.anomaly_research.features import build_features  # noqa: E402  pylint: disable=wrong-import-position
-from app.anomaly_research.protocol import dev_track, save_results, score_rows, summary_table  # noqa: E402  pylint: disable=wrong-import-position
+from app.anomaly_research.protocol import (
+    dev_track,
+    save_results,
+    score_rows,
+    summary_table,
+)  # noqa: E402  pylint: disable=wrong-import-position
 
 FAMILY = "классическое машинное обучение"
 UNLABELED_ROWS = 300_000
@@ -28,8 +37,17 @@ LOF_POINTS = 30_000
 SEED = 0
 DECISION_LAG_S = 300.0
 SMALL_FEATURES = [
-    "speed_lag1", "speed_lag5", "speed_lag1_fwd", "speed_lag5_fwd", "support_v25", "support_v25_fwd",
-    "speed_std10", "speed_std10_fwd", "repeat_share10", "shape10", "shape10_fwd",
+    "speed_lag1",
+    "speed_lag5",
+    "speed_lag1_fwd",
+    "speed_lag5_fwd",
+    "support_v25",
+    "support_v25_fwd",
+    "speed_std10",
+    "speed_std10_fwd",
+    "repeat_share10",
+    "shape10",
+    "shape10_fwd",
 ]
 
 

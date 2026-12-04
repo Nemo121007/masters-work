@@ -246,7 +246,9 @@ def score_rows(
         track = dev_track(vessel, stands)
         scored = np.isfinite(values)
         moments = None if decided is None else decided[vessel]
-        lovo_parts = [(scores[other], dev_track(other, stands).truth) for other in other_sets(vessel) if other in scores]
+        lovo_parts = [
+            (scores[other], dev_track(other, stands).truth) for other in other_sets(vessel) if other in scores
+        ]
         train = sample_mask(track, "train")
         for regime, parts in (("lovo", lovo_parts), ("own", [(values[train], track.truth[train])])):
             if not parts or all(not truth.any() for _, truth in parts):

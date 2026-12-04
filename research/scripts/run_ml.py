@@ -97,7 +97,9 @@ def best_threshold(probability: np.ndarray, truth: np.ndarray, groups: np.ndarra
         for index, tau in enumerate(grid):
             predicted = part > tau
             scores[index] += mcc_from_counts(
-                np.sum(predicted & labels), np.sum(predicted & ~labels), np.sum(~predicted & labels),
+                np.sum(predicted & labels),
+                np.sum(predicted & ~labels),
+                np.sum(~predicted & labels),
                 np.sum(~predicted & ~labels),
             )
     return float(grid[int(np.argmax(scores))])
@@ -137,7 +139,8 @@ def run_job(model_name: str, feature_set: str, regime: str, vessel: str, stands:
     # Суда уравниваются по весу, чтобы большое судно не определяло модель.
     weights = np.concatenate([np.full(part.shape[0], 1.0 / part.shape[0]) for part in parts]) * len(x_train)
     fit_arguments = (
-        {"logisticregression__sample_weight": weights} if model_name == "Логистическая регрессия"
+        {"logisticregression__sample_weight": weights}
+        if model_name == "Логистическая регрессия"
         else {"sample_weight": weights}
     )
     model.fit(x_train, y_train, **fit_arguments)

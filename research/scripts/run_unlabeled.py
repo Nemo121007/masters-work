@@ -18,9 +18,18 @@ from joblib import Parallel, delayed
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.anomaly_research import baselines, filters  # noqa: E402  pylint: disable=wrong-import-position
-from app.anomaly_research.data import LABELED_SETS, UNLABELED_SETS, Track, load_track  # noqa: E402  pylint: disable=wrong-import-position
+from app.anomaly_research.data import (
+    LABELED_SETS,
+    UNLABELED_SETS,
+    Track,
+    load_track,
+)  # noqa: E402  pylint: disable=wrong-import-position
 from app.anomaly_research.metrics import anomaly_episodes  # noqa: E402  pylint: disable=wrong-import-position
-from app.anomaly_research.protocol import dev_track, save_results, select_score_threshold  # noqa: E402  pylint: disable=wrong-import-position
+from app.anomaly_research.protocol import (
+    dev_track,
+    save_results,
+    select_score_threshold,
+)  # noqa: E402  pylint: disable=wrong-import-position
 
 IMPLAUSIBLE_SPEED_MPS = 25.0
 SECONDS_PER_DAY = 86_400.0
@@ -100,7 +109,11 @@ def main() -> None:
     """Считает показатели на семи судах и печатает сводку."""
     parts = [(filters.kalman_scores(dev_track(v), weighting="imq"), dev_track(v).truth) for v in LABELED_SETS]
     wolf_tau = select_score_threshold(parts)
-    rows = [row for part in Parallel(n_jobs=3)(delayed(vessel_job)(name, wolf_tau) for name in UNLABELED_SETS) for row in part]
+    rows = [
+        row
+        for part in Parallel(n_jobs=3)(delayed(vessel_job)(name, wolf_tau) for name in UNLABELED_SETS)
+        for row in part
+    ]
     print("Результаты:", save_results(rows, "unlabeled"), f"; порог WoLF {wolf_tau:.4g}")
     frame = pd.DataFrame(rows)
     for key in ("alarm_share", "alarm_episodes_per_day", "implausible_steps", "jaccard_with_dual"):

@@ -1,4 +1,4 @@
-"""Перенос и объём разметки для градиентного бустинга: малый набор признаков, признаки двойного фильтра, кривая обучения.
+"""Перенос и объём разметки для градиентного бустинга: малый набор признаков, двойной фильтр, кривая обучения.
 
 Запуск из корня проекта: ``python research/scripts/run_ml_transfer.py``. Результат —
 ``research/results/ml_transfer.csv``.
@@ -17,7 +17,10 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.anomaly_research.data import LABELED_SETS  # noqa: E402  pylint: disable=wrong-import-position
-from app.anomaly_research.features import build_features, dual_features  # noqa: E402  pylint: disable=wrong-import-position
+from app.anomaly_research.features import (
+    build_features,
+    dual_features,
+)  # noqa: E402  pylint: disable=wrong-import-position
 from app.anomaly_research.protocol import (  # noqa: E402  pylint: disable=wrong-import-position
     dev_track,
     other_sets,
@@ -34,8 +37,17 @@ SEED = 0
 MAX_TRAIN_POINTS = 150_000
 DECISION_LAG_S = 300.0
 SMALL_FEATURES = [
-    "speed_lag1", "speed_lag5", "speed_lag1_fwd", "speed_lag5_fwd", "support_v25", "support_v25_fwd",
-    "speed_std10", "speed_std10_fwd", "repeat_share10", "shape10", "shape10_fwd",
+    "speed_lag1",
+    "speed_lag5",
+    "speed_lag1_fwd",
+    "speed_lag5_fwd",
+    "support_v25",
+    "support_v25_fwd",
+    "speed_std10",
+    "speed_std10_fwd",
+    "repeat_share10",
+    "shape10",
+    "shape10_fwd",
 ]
 DUAL_COLUMNS = ["dual_rejected", "dual_elapsed", "dual_speed", "dual_distance", "dual_share30"]
 VARIANTS = {
@@ -97,7 +109,9 @@ def run_job(variant: str, regime: str, vessel: str, stands: str, train_share: fl
     probability = model.predict_proba(frame if columns is None else frame[columns])[:, 1]
     name = variant if train_share == 1.0 else f"{variant}, доля разметки {train_share:g}"
     note = f"порог {tau:.3f}; точек {len(y_train)}; аномалий {int(y_train.sum())}"
-    return result_rows(name, FAMILY, regime, stands, track, probability > tau, None, track.time_s + DECISION_LAG_S, note)
+    return result_rows(
+        name, FAMILY, regime, stands, track, probability > tau, None, track.time_s + DECISION_LAG_S, note
+    )
 
 
 def main() -> None:

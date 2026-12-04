@@ -122,7 +122,8 @@ def switching_kalman_scores(
     В режиме «исправен» измерение — положение с шумом ``sigma_meas``; в режиме «аномалия» — точка, равномерно
     распределённая в круге радиуса ``anomaly_radius_m`` (о состоянии не говорит); стандартное отклонение
     положения в прогнозе ограничено четвертью этого радиуса. Апостериорная вероятность
-    аномалии — оценка аномальности; состояние обновляется точкой, если эта вероятность меньше 0.5. Рост неопределённости скорости ограничен ``velocity_sd_cap``.
+    аномалии — оценка аномальности; состояние обновляется точкой, если эта вероятность меньше 0.5.
+    Рост неопределённости скорости ограничен ``velocity_sd_cap``.
 
     Args:
         track: Ряд судна.
@@ -263,7 +264,7 @@ def particle_filter_scores(
         pos = pos + vel * dt
         flip = rng.random(n_particles)
         returned = mode & (flip < exit_probability)
-        entered = ~mode & (flip < enter_probability)
+        entered = ~mode & (flip < enter_probability)  # pylint: disable=invalid-unary-operand-type
         mode = (mode & ~returned) | entered
         squared = np.sum((xy[index] - pos) ** 2, axis=1)
         weight = np.where(mode, anomaly_density, norm * np.exp(-0.5 * squared / sigma_meas**2))
@@ -367,7 +368,11 @@ class _ConstantVelocityFilter:
         self.vel_x += gain_vel * inn_x
         self.pos_y += gain_pos * inn_y
         self.vel_y += gain_vel * inn_y
-        self.p11, self.p12, self.p22 = self.p11 * (1.0 - gain_pos), self.p12 * (1.0 - gain_pos), self.p22 - gain_vel * self.p12
+        self.p11, self.p12, self.p22 = (
+            self.p11 * (1.0 - gain_pos),
+            self.p12 * (1.0 - gain_pos),
+            self.p22 - gain_vel * self.p12,
+        )
         self.points += 1
         return True
 

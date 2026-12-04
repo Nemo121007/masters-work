@@ -9,14 +9,17 @@ import sys
 import time
 from pathlib import Path
 
-import numpy as np
 import torch
 from joblib import Parallel, delayed
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.anomaly_research import deep  # noqa: E402  pylint: disable=wrong-import-position
-from app.anomaly_research.data import LABELED_SETS, UNLABELED_SETS, load_track  # noqa: E402  pylint: disable=wrong-import-position
+from app.anomaly_research.data import (
+    LABELED_SETS,
+    UNLABELED_SETS,
+    load_track,
+)  # noqa: E402  pylint: disable=wrong-import-position
 from app.anomaly_research.protocol import (  # noqa: E402  pylint: disable=wrong-import-position
     PROJECT_ROOT,
     dev_track,
@@ -100,7 +103,14 @@ def tagger_job(
         tau = select_score_threshold([(out[key][mask], truth) for out, truth, mask in train_outputs], 100)
         decided = output["decided"] if key == "late" else None
         rows += result_rows(
-            f"{label}, {suffix}", FAMILY, regime, stands, track, output[key] > tau, None, decided,
+            f"{label}, {suffix}",
+            FAMILY,
+            regime,
+            stands,
+            track,
+            output[key] > tau,
+            None,
+            decided,
             f"порог {tau:.3f}; обучение {seconds:.0f} с",
         )
     return rows

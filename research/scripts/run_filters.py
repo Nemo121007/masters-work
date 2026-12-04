@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+# pylint: disable=cell-var-from-loop
+
 import sys
 from pathlib import Path
 
@@ -63,7 +65,7 @@ SCORE_METHODS = {
         None,
     ),
     "Фильтр частиц с режимом датчика": lambda t: (filters.particle_filter_scores(t), None),
-    "Фильтр Хэмпела с задержкой 150 с": lambda t: filters.hampel_scores(t),
+    "Фильтр Хэмпела с задержкой 150 с": filters.hampel_scores,
 }
 
 AUTOMATON_VARIANTS = {
@@ -77,7 +79,13 @@ AUTOMATON_VARIANTS = {
 DUAL_NAME = "Двойной фильтр Калмана"
 DUAL_DEFAULT = {"switch_points": 30}
 DUAL_GRID = [
-    {"tau": tau, "confirm_points": confirm, "speed_limit_mps": limit, "switch_points": switch, "reacquire_travel_m": travel}
+    {
+        "tau": tau,
+        "confirm_points": confirm,
+        "speed_limit_mps": limit,
+        "switch_points": switch,
+        "reacquire_travel_m": travel,
+    }
     for tau in (13.8, 30.0)
     for confirm in (6, 20)
     for limit in (15.0, 25.0)
@@ -113,13 +121,23 @@ def dual_rows(outputs: list[tuple], stands: str) -> list[dict[str, object]]:
     for vessel in LABELED_SETS:
         track = dev_track(vessel, stands)
         choices = {
-            "lovo": max(range(len(DUAL_GRID)), key=lambda n: sum(value[n, o, "dev"] for o in LABELED_SETS if o != vessel)),
+            "lovo": max(
+                range(len(DUAL_GRID)), key=lambda n: sum(value[n, o, "dev"] for o in LABELED_SETS if o != vessel)
+            ),
             "own": max(range(len(DUAL_GRID)), key=lambda n: value[n, vessel, "train"]),
         }
         for regime, number in choices.items():
             mask, moments = table[number, vessel]
             rows += result_rows(
-                DUAL_NAME + ", выбор по сетке", FAMILY, regime, stands, track, mask, None, moments, str(DUAL_GRID[number])
+                DUAL_NAME + ", выбор по сетке",
+                FAMILY,
+                regime,
+                stands,
+                track,
+                mask,
+                None,
+                moments,
+                str(DUAL_GRID[number]),
             )
     return rows
 
@@ -143,13 +161,20 @@ def main() -> None:
             predicted, decided = filters.dual_kalman_detector(track, **DUAL_DEFAULT)
             rows += result_rows(DUAL_NAME, FAMILY, "zero", stands, track, predicted, None, decided, str(DUAL_DEFAULT))
     grid_jobs = [
-        (number, vessel, stands) for number in range(len(DUAL_GRID)) for stands in ("keep", "drop") for vessel in LABELED_SETS
+        (number, vessel, stands)
+        for number in range(len(DUAL_GRID))
+        for stands in ("keep", "drop")
+        for vessel in LABELED_SETS
     ]
-    grid_outputs = Parallel(n_jobs=5)(delayed(dual_job)(vessel, stands, DUAL_GRID[number]) for number, vessel, stands in grid_jobs)
+    grid_outputs = Parallel(n_jobs=5)(
+        delayed(dual_job)(vessel, stands, DUAL_GRID[number]) for number, vessel, stands in grid_jobs
+    )
     grid_outputs = [(job[0], *output) for job, output in zip(grid_jobs, grid_outputs)]
     for stands in ("keep", "drop"):
         rows += dual_rows(grid_outputs, stands)
-    jobs = [(method, vessel, stands) for stands in ("keep", "drop") for method in SCORE_METHODS for vessel in LABELED_SETS]
+    jobs = [
+        (method, vessel, stands) for stands in ("keep", "drop") for method in SCORE_METHODS for vessel in LABELED_SETS
+    ]
     outputs = Parallel(n_jobs=5)(delayed(score_job)(*job) for job in jobs)
     for stands in ("keep", "drop"):
         for method in SCORE_METHODS:

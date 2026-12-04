@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
-from scipy.special import gammaln, logsumexp
+from scipy.special import gammaln, logsumexp  # pylint: disable=no-name-in-module
 from sklearn.mixture import GaussianMixture
 
 
@@ -77,7 +77,13 @@ def bocpd_short_run_scores(
         alpha = np.concatenate(([alpha0], alpha + 0.5))
         if log_run.size > max_run:
             log_run[max_run - 1] = np.logaddexp(log_run[max_run - 1], log_run[max_run])
-            log_run, mu, kappa, alpha, beta = log_run[:max_run], mu[:max_run], kappa[:max_run], alpha[:max_run], beta[:max_run]
+            log_run, mu, kappa, alpha, beta = (
+                log_run[:max_run],
+                mu[:max_run],
+                kappa[:max_run],
+                alpha[:max_run],
+                beta[:max_run],
+            )
         log_run -= logsumexp(log_run)
         scores[index] = float(np.exp(logsumexp(log_run[:short_run])))
     return scores

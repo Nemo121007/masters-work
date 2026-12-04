@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+# pylint: disable=cell-var-from-loop
+
 import json
 import sys
 from pathlib import Path
@@ -15,10 +17,18 @@ from joblib import Parallel, delayed
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from app.anomaly_research import baselines, changepoint, filters, kinematic  # noqa: E402  pylint: disable=wrong-import-position
+from app.anomaly_research import (
+    baselines,
+    changepoint,
+    filters,
+    kinematic,
+)  # noqa: E402  pylint: disable=wrong-import-position
 from app.anomaly_research.data import LABELED_SETS  # noqa: E402  pylint: disable=wrong-import-position
 from app.anomaly_research.features import build_features  # noqa: E402  pylint: disable=wrong-import-position
-from app.anomaly_research.metrics import mcc_from_counts, confusion_counts  # noqa: E402  pylint: disable=wrong-import-position
+from app.anomaly_research.metrics import (
+    mcc_from_counts,
+    confusion_counts,
+)  # noqa: E402  pylint: disable=wrong-import-position
 from app.anomaly_research.protocol import (  # noqa: E402  pylint: disable=wrong-import-position
     RESULTS_DIR,
     dev_track,
@@ -80,8 +90,11 @@ def hmm_job(regime: str, vessel: str, stands: str, lag: int) -> list[dict[str, o
     Returns:
         Строки таблицы результатов.
     """
+
     def features(name: str) -> np.ndarray:
-        return build_features(dev_track(name, stands), lookahead=False, sensors=False)[HMM_FEATURES].to_numpy(np.float64)
+        return build_features(dev_track(name, stands), lookahead=False, sensors=False)[HMM_FEATURES].to_numpy(
+            np.float64
+        )
 
     track = dev_track(vessel, stands)
     if regime == "lovo":
@@ -124,8 +137,11 @@ def bounded_intervals(vessel: str, stands: str, params: dict[str, dict[str, floa
     track = dev_track(vessel, stands)
     for regime in ("lovo", "own"):
         fitted = params[regime]
+
         def change_of(name: str) -> np.ndarray:
-            return baselines.kalman_change_points(dev_track(name, stands), fitted["sigma_acc"], fitted["sigma_meas"], fitted["tau"])
+            return baselines.kalman_change_points(
+                dev_track(name, stands), fitted["sigma_acc"], fitted["sigma_meas"], fitted["tau"]
+            )
 
         if regime == "lovo":
             train = [(change_of(other), dev_track(other, stands).truth, None) for other in other_sets(vessel)]
@@ -149,8 +165,15 @@ def bounded_intervals(vessel: str, stands: str, params: dict[str, dict[str, floa
         decided = np.minimum(baselines.interval_decided_at(track.time_s, change), track.time_s[confirm])
         decided = np.maximum(decided, track.time_s)
         rows += result_rows(
-            "Фильтр Калмана с интервалами, ограниченная задержка", FAMILY, regime, stands, track, predicted, None,
-            decided, f"D = {best_points}",
+            "Фильтр Калмана с интервалами, ограниченная задержка",
+            FAMILY,
+            regime,
+            stands,
+            track,
+            predicted,
+            None,
+            decided,
+            f"D = {best_points}",
         )
     return rows
 
@@ -160,7 +183,9 @@ def main() -> None:
     with open(RESULTS_DIR / "baselines_params.json", encoding="utf-8") as file:
         kalman_params = json.load(file)
     stand_modes = ("keep", "drop")
-    score_jobs = [(method, vessel, stands) for stands in stand_modes for method in SCORE_METHODS for vessel in LABELED_SETS]
+    score_jobs = [
+        (method, vessel, stands) for stands in stand_modes for method in SCORE_METHODS for vessel in LABELED_SETS
+    ]
     outputs = Parallel(n_jobs=5)(delayed(score_job)(*job) for job in score_jobs)
     rows = []
     for stands in stand_modes:
