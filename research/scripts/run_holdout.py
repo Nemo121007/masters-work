@@ -51,7 +51,6 @@ from app.anomaly_research.metrics import (
     mcc_from_counts,
 )  # noqa: E402  pylint: disable=wrong-import-position
 from app.anomaly_research.protocol import (  # noqa: E402  pylint: disable=wrong-import-position
-    RESULTS_DIR,
     _mcc_curve,
     dev_track,
     evaluate_subset,
@@ -294,25 +293,21 @@ def forest_job(vessel: str, stands: str, split: tuple[str, int]) -> list[dict[st
     return rows
 
 
-def gru_job(regime: str, vessel: str, stands: str, split: tuple[str, int]) -> list[dict[str, object]]:
-    """GRU с предобучением на неразмеченных наборах, со спутниками и водой, решение с задержкой 20 точек."""
+def deep_job(regime: str, vessel: str, stands: str, split: tuple[str, int]) -> list[dict[str, object]]:
+    """Трансформер со спутниками и водой, решение без задержки (лучшая глубокая модель на выборке val)."""
     set_split(split)
     torch.set_num_threads(1)
     trains = train_tracks(regime, vessel, stands)
-    pretrained = deep.SequenceModel(deep.N_KINEMATIC_INPUTS + 2, 4, "gru")
-    pretrained.load_state_dict(torch.load(RESULTS_DIR.parent / "cache" / "models" / "forecaster_gru_sensors.pt"))
     parts = [(deep.make_inputs(series, True), series.truth) for series in trains]
-    model = deep.train_tagger(parts, "gru", pretrained=pretrained)
+    model = deep.train_tagger(parts, "transformer")
     outputs = [
-        (deep.tagger_scores(model, series, inputs)["late"], truth) for series, (inputs, truth) in zip(trains, parts)
+        (deep.tagger_scores(model, series, inputs)["now"], truth) for series, (inputs, truth) in zip(trains, parts)
     ]
     tau = select_score_threshold(outputs, 100)
     track = full_track(vessel, stands)
     output = deep.tagger_scores(model, track, deep.make_inputs(track, True))
-    name = "GRU с предобучением (спутники и вода, задержка 20 точек)"
-    return rows_for(
-        name, "глубокое обучение", regime, stands, track, output["late"] > tau, None, output["decided"], f"{tau:.3f}"
-    )
+    name = "Трансформер (спутники и вода, без задержки)"
+    return rows_for(name, "глубокое обучение", regime, stands, track, output["now"] > tau, None, None, f"{tau:.3f}")
 
 
 def main() -> None:
@@ -333,7 +328,7 @@ def main() -> None:
                     jobs.append(delayed(filter_job)(regime, vessel, stands, split))
                     jobs += [delayed(boosting_job)(regime, vessel, stands, name, split) for name in BOOSTING_VARIANTS]
                     if variant == "a" and stands == "keep":
-                        jobs.append(delayed(gru_job)(regime, vessel, stands, split))
+                        jobs.append(delayed(deep_job)(regime, vessel, stands, split))
     rows = [row for part in Parallel(n_jobs=5)(jobs) for row in part]
     print("Результаты:", save_results(rows, "holdout" if variant == "a" else "holdout_b"))
     frame = pd.DataFrame(rows)
