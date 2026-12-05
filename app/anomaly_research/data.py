@@ -12,7 +12,8 @@ import pandas as pd
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
 LABELED_SETS = ("1", "2", "3")
-UNLABELED_SETS = tuple(f"test_{k}" for k in range(1, 8))
+# Отсутствующий набор пропускается: test_5 удалён из data/ (сдвиг столбцов в источнике).
+UNLABELED_SETS = tuple(f"test_{k}" for k in range(1, 8) if (DATA_DIR / f"test_{k}_anom.csv").is_file())
 HOLDOUT_START_SHARE = 0.7
 EARTH_RADIUS_M = 6_371_000.0
 STATUS_MOVE, STATUS_ANOMALY, STATUS_STAND, STATUS_UNKNOWN = 0, 1, 2, -1
@@ -86,21 +87,23 @@ class Track:
         )
 
 
-def project_m(lat_deg: np.ndarray, lon_deg: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def project_m(lat_deg: np.ndarray, lon_deg: np.ndarray, x_scale: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
     """Равнопромежуточная проекция анонимизированных координат в метры.
 
-    Истинная широта после анонимизации неизвестна, поэтому масштаб оси восток–запад не исправляется:
-    как и в ``notebooks/baseline_cascade.ipynb`` на анонимизированных данных, градус долготы равен градусу широты.
+    Истинная широта после анонимизации неизвестна (искажение — часть анонимизации), поэтому по умолчанию градус
+    долготы равен градусу широты. ``x_scale`` сжимает ось восток–запад — для проверки чувствительности методов
+    к неизвестному масштабу (истинный множитель — косинус широты, от 0.5 до 1).
 
     Args:
         lat_deg: Широты, градусы.
         lon_deg: Долготы, градусы.
+        x_scale: Множитель оси восток–запад.
 
     Returns:
         Координаты на восток и на север, м.
     """
     scale = EARTH_RADIUS_M * np.pi / 180.0
-    return np.asarray(lon_deg, dtype=np.float64) * scale, np.asarray(lat_deg, dtype=np.float64) * scale
+    return np.asarray(lon_deg, dtype=np.float64) * scale * x_scale, np.asarray(lat_deg, dtype=np.float64) * scale
 
 
 def holdout_start_s(name: str) -> float:
@@ -127,6 +130,7 @@ def load_track(
     stands: str = "keep",
     allow_holdout: bool = False,
     max_rows: Optional[int] = None,
+    x_scale: float = 1.0,
 ) -> Track:
     """Читает набор и готовит ряд: строки с координатами, по возрастанию времени.
 
@@ -140,6 +144,7 @@ def load_track(
         stands: ``"keep"`` — стоянки остаются в ряду, ``"drop"`` — удаляются, как в прежних блокнотах.
         allow_holdout: Явное разрешение читать отложенную часть (``part`` — ``"holdout"`` или ``"all"``).
         max_rows: Читать только первые ``max_rows`` строк файла; ``None`` — весь файл.
+        x_scale: Множитель оси восток–запад в проекции (проверка чувствительности к масштабу).
 
     Returns:
         Ряд судна.
@@ -179,7 +184,7 @@ def load_track(
     if water_raw.dtype != bool:
         water_raw = water_raw.astype(str).str.strip().str.lower().map(WATER_FLAGS)
     water = water_raw.fillna(False).to_numpy(dtype=bool)
-    x_m, y_m = project_m(lat[keep], lon[keep])
+    x_m, y_m = project_m(lat[keep], lon[keep], x_scale)
     return Track(
         name=name,
         time_s=frame["time"].to_numpy(dtype=np.float64)[keep],

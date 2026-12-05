@@ -10,9 +10,11 @@ import numpy as np
 import pandas as pd
 
 from app.anomaly_research.data import LABELED_SETS, PROJECT_ROOT, Track, holdout_start_s, load_track
-from app.anomaly_research.metrics import evaluate_mask
+from app.anomaly_research.data import STATUS_STAND
+from app.anomaly_research.metrics import anomaly_type_masks, evaluate_mask, type_recalls
 
-RESULTS_DIR = PROJECT_ROOT / "research" / "results"
+# Результаты второго прогона — в отдельном каталоге; таблицы первого прогона (research/results) не меняются.
+RESULTS_DIR = PROJECT_ROOT / "research" / "results_2"
 TRAIN_END_SHARE = 0.4
 HOLDOUT_SHARE = 0.7
 MAX_DECISION_LAG_S = 300.0
@@ -98,6 +100,14 @@ def evaluate_track(
     )
     metrics["n_points"] = float(len(part))
     metrics["n_anomaly"] = float(np.count_nonzero(part.truth))
+    flagged = np.asarray(predicted, dtype=bool)[mask]
+    if scored is not None:
+        flagged = flagged & np.asarray(scored, dtype=bool)[mask]
+    stand = part.status == STATUS_STAND
+    metrics["n_stand"] = float(np.count_nonzero(stand))
+    metrics["fp_stand_share"] = float(np.mean(flagged[stand])) if stand.any() else float("nan")
+    metrics.update(type_recalls(flagged, anomaly_type_masks(part.time_s, part.x_m, part.y_m, part.truth, part.water)))
+    metrics["lag_ok"] = float(metrics["decision_lag_max"] <= MAX_DECISION_LAG_S + 1e-6)
     return metrics
 
 
@@ -181,6 +191,10 @@ def summary_table(rows: list[dict[str, object]], sample: str = "val", stands: st
         index=["method", "regime"], columns="vessel", values=["mcc", "recall", "fp_share"], sort=False
     )
     wide[("mcc", "mean")] = wide["mcc"].mean(axis=1)
+    wide[("mcc", "median")] = wide["mcc"].drop(columns="mean").median(axis=1)
+    wide[("mcc", "min")] = wide["mcc"].drop(columns=["mean", "median"]).min(axis=1)
+    # Метод с задержкой решения больше 300 с хотя бы на одном судне в финалисты не проходит.
+    wide[("lag", "ok")] = frame.groupby(["method", "regime"], sort=False)["lag_ok"].min()
     return wide.round(3)
 
 
@@ -211,7 +225,14 @@ def select_score_threshold(parts: list[tuple[np.ndarray, np.ndarray]], n_candida
         Порог; решение — «оценка больше порога».
     """
     pooled = np.concatenate([scores[np.isfinite(scores)] for scores, _ in parts])
-    candidates = np.unique(np.quantile(pooled, np.linspace(0.0, 1.0, n_candidates)))
+    low, high = float(pooled.min()), float(pooled.max())
+    # Квантили сгущаются там, где много точек, но у переобученной модели слипаются в 0 и 1: добавляется
+    # равномерная сетка по размаху оценок (и логарифмическая для положительных оценок).
+    grids = [np.quantile(pooled, np.linspace(0.0, 1.0, n_candidates)), np.linspace(low, high, 99)]
+    positive = pooled[pooled > 0]
+    if positive.size and high > 0:
+        grids.append(np.geomspace(float(positive.min()), high, 99))
+    candidates = np.unique(np.concatenate(grids))
     total = np.zeros(candidates.size)
     for scores, truth in parts:
         total += _mcc_curve(scores, truth, candidates)

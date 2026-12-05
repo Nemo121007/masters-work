@@ -6,6 +6,9 @@ from typing import Optional
 
 import numpy as np
 
+SHORT_EPISODE_POINTS = 5
+FROZEN_WINDOW_POINTS = 11
+FROZEN_SPEED_MPS = 0.5
 METRIC_KEYS = (
     "mcc",
     "precision",
@@ -28,7 +31,12 @@ METRIC_KEYS = (
     "unscored_share",
     "unscored_anomaly_share",
     "anomaly_unscored_share",
+    "episodes_n",
+    "episode_recall_5min",
+    "false_episodes_per_day",
 )
+EVENT_DEADLINE_S = 300.0
+SECONDS_PER_DAY = 86_400.0
 
 
 def mcc_from_counts(tp: float, fp: float, fn: float, tn: float) -> float:
@@ -225,4 +233,94 @@ def evaluate_mask(
         "unscored_share": n_unscored / truth.size if truth.size else nan,
         "unscored_anomaly_share": n_both / n_unscored if n_unscored else nan,
         "anomaly_unscored_share": n_both / n_anomaly if n_anomaly else nan,
+        **event_metrics(time_s, truth, detected_points, decision_delays, detected),
     }
+
+
+def event_metrics(
+    time_s: np.ndarray, truth: np.ndarray, detected_points: np.ndarray, decision_delays: np.ndarray, detected: np.ndarray
+) -> dict[str, float]:
+    """Событийные метрики: доля эпизодов, найденных за 5 минут, и ложные эпизоды срабатывания в сутки.
+
+    Эпизод найден вовремя, если решение об аномалии по одной из его точек известно не позже 300 с от его начала.
+    Ложный эпизод — максимальная серия подряд идущих срабатываний без единой эталонной аномалии.
+
+    Args:
+        time_s: Время точек, с.
+        truth: Маска эталонных аномалий.
+        detected_points: Маска точек с оценкой, отнесённых к аномалии.
+        decision_delays: Задержки обнаружения эпизодов с учётом момента решения, с.
+        detected: Маска обнаруженных эпизодов.
+
+    Returns:
+        Словарь: ``episodes_n``, ``episode_recall_5min`` (NaN без эпизодов), ``false_episodes_per_day``.
+    """
+    starts, ends = anomaly_episodes(detected_points)
+    hits = np.concatenate(([0], np.cumsum(truth)))
+    false_runs = int(np.count_nonzero(hits[ends + 1] - hits[starts] == 0)) if starts.size else 0
+    days = (time_s[-1] - time_s[0]) / SECONDS_PER_DAY if time_s.size > 1 else 0.0
+    in_time = detected & (decision_delays <= EVENT_DEADLINE_S)
+    return {
+        "episodes_n": float(decision_delays.size),
+        "episode_recall_5min": float(np.mean(in_time)) if decision_delays.size else float("nan"),
+        "false_episodes_per_day": false_runs / days if days > 0 else float("nan"),
+    }
+
+
+def anomaly_type_masks(
+    time_s: np.ndarray, x_m: np.ndarray, y_m: np.ndarray, truth: np.ndarray, water: np.ndarray
+) -> dict[str, np.ndarray]:
+    """Виды эталонных аномальных точек для разбивки полноты.
+
+    Правило отнесения: точка эпизода не длиннее ``SHORT_EPISODE_POINTS`` — «короткая серия»; точка более
+    длинного эпизода — «застывшая», если медиана скоростей между соседними точками в окне из
+    ``FROZEN_WINDOW_POINTS`` точек вокруг неё меньше ``FROZEN_SPEED_MPS``, иначе «смещённый эпизод». Независимо
+    от этого точка относится к видам «вне воды» или «в воде» по признаку воды.
+
+    Args:
+        time_s: Время точек, с.
+        x_m: Координата на восток, м.
+        y_m: Координата на север, м.
+        truth: Маска эталонных аномалий.
+        water: Признак «в воде».
+
+    Returns:
+        Маски точек по видам: ``short``, ``frozen``, ``displaced``, ``out_water``, ``in_water``.
+    """
+    starts, ends = anomaly_episodes(truth)
+    length = np.zeros(truth.size, dtype=np.int64)
+    for start, end in zip(starts, ends):
+        length[start : end + 1] = end - start + 1
+    step_s = np.diff(time_s, prepend=time_s[0])
+    step_m = np.hypot(np.diff(x_m, prepend=x_m[0]), np.diff(y_m, prepend=y_m[0]))
+    speed = np.where(step_s > 0, step_m / np.where(step_s > 0, step_s, 1.0), 0.0)
+    half = FROZEN_WINDOW_POINTS // 2
+    index = np.clip(np.arange(truth.size)[:, None] + np.arange(-half, half + 1)[None, :], 0, truth.size - 1)
+    local_speed = np.median(speed[index], axis=1)
+    short = truth & (length <= SHORT_EPISODE_POINTS)
+    frozen = truth & ~short & (local_speed < FROZEN_SPEED_MPS)
+    return {
+        "short": short,
+        "frozen": frozen,
+        "displaced": truth & ~short & ~frozen,
+        "out_water": truth & ~water,
+        "in_water": truth & water,
+    }
+
+
+def type_recalls(predicted: np.ndarray, masks: dict[str, np.ndarray]) -> dict[str, float]:
+    """Полнота по видам аномалий и число точек каждого вида.
+
+    Args:
+        predicted: Маска точек, отнесённых к аномалии (точка без оценки — не срабатывание).
+        masks: Маски ``anomaly_type_masks``.
+
+    Returns:
+        Словарь: ``recall_<вид>`` (NaN без точек вида) и ``n_<вид>``.
+    """
+    result = {}
+    for name, mask in masks.items():
+        count = int(np.count_nonzero(mask))
+        result[f"recall_{name}"] = float(np.mean(predicted[mask])) if count else float("nan")
+        result[f"n_{name}"] = float(count)
+    return result
