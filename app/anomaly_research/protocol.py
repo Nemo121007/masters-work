@@ -11,7 +11,13 @@ import pandas as pd
 
 from app.anomaly_research.data import LABELED_SETS, PROJECT_ROOT, Track, holdout_start_s, load_track
 from app.anomaly_research.data import STATUS_STAND
-from app.anomaly_research.metrics import anomaly_type_masks, evaluate_mask, type_recalls
+from app.anomaly_research.metrics import (
+    anomaly_type_masks,
+    confusion_counts,
+    evaluate_mask,
+    mcc_from_counts,
+    type_recalls,
+)
 
 # Результаты второго прогона — в отдельном каталоге; таблицы первого прогона (research/results) не меняются.
 RESULTS_DIR = PROJECT_ROOT / "research" / "results_2"
@@ -68,26 +74,26 @@ def other_sets(name: str) -> tuple[str, ...]:
     return tuple(other for other in LABELED_SETS if other != name)
 
 
-def evaluate_track(
+def evaluate_subset(
     track: Track,
+    mask: np.ndarray,
     predicted: np.ndarray,
     scored: Optional[np.ndarray] = None,
     decided_at_s: Optional[np.ndarray] = None,
-    sample: str = "dev",
 ) -> dict[str, float]:
-    """Метрики маски аномалий, посчитанной онлайн на всей части разработки, на выборке этой части.
+    """Метрики маски аномалий, посчитанной онлайн на всём ряду, на части ряда.
 
     Args:
-        track: Ряд части разработки.
+        track: Ряд судна.
+        mask: Маска точек оцениваемой части.
         predicted: Маска точек, отнесённых к аномалии; длина ряда.
         scored: Маска точек с оценкой; ``None`` — все.
         decided_at_s: Моменты решения по точкам, с; ``None`` — в момент точки.
-        sample: Выборка: ``"val"``, ``"train"`` или ``"dev"``.
 
     Returns:
-        Словарь метрик ``evaluate_mask`` и поля ``n_points``, ``n_anomaly``.
+        Словарь метрик ``evaluate_mask``, событийных метрик, полноты по видам аномалий, доли ложных срабатываний
+        на стоянках, MCC без спорных точек, признака допустимости по задержке и полей ``n_points``, ``n_anomaly``.
     """
-    mask = sample_mask(track, sample)
     part = track.subset(mask)
     metrics = evaluate_mask(
         part.time_s,
@@ -106,9 +112,28 @@ def evaluate_track(
     stand = part.status == STATUS_STAND
     metrics["n_stand"] = float(np.count_nonzero(stand))
     metrics["fp_stand_share"] = float(np.mean(flagged[stand])) if stand.any() else float("nan")
-    metrics.update(type_recalls(flagged, anomaly_type_masks(part.time_s, part.x_m, part.y_m, part.truth, part.water)))
+    types = anomaly_type_masks(part.time_s, part.x_m, part.y_m, part.truth, part.water)
+    metrics.update(type_recalls(flagged, types))
+    # Спорная разметка: неподвижные точки в воде внутри эпизодов аномалии (стоянка или застывшая позиция —
+    # решает пользователь по картам). MCC без таких точек показывает, сколько от них зависит.
+    disputed = types["disputed"]
+    kept = ~disputed
+    if scored is not None:
+        kept &= np.asarray(scored, dtype=bool)[mask]
+    metrics["mcc_no_disputed"] = mcc_from_counts(*confusion_counts(flagged[kept], part.truth[kept]))
     metrics["lag_ok"] = float(metrics["decision_lag_max"] <= MAX_DECISION_LAG_S + 1e-6)
     return metrics
+
+
+def evaluate_track(
+    track: Track,
+    predicted: np.ndarray,
+    scored: Optional[np.ndarray] = None,
+    decided_at_s: Optional[np.ndarray] = None,
+    sample: str = "dev",
+) -> dict[str, float]:
+    """Метрики маски на выборке части разработки: ``"val"``, ``"train"`` или ``"dev"`` (см. ``evaluate_subset``)."""
+    return evaluate_subset(track, sample_mask(track, sample), predicted, scored, decided_at_s)
 
 
 def result_rows(

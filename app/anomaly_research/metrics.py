@@ -9,6 +9,8 @@ import numpy as np
 SHORT_EPISODE_POINTS = 5
 FROZEN_WINDOW_POINTS = 11
 FROZEN_SPEED_MPS = 0.5
+DISPUTED_SPEED_MPS = 15.0
+DISPUTED_MARGIN_M = 500.0
 METRIC_KEYS = (
     "mcc",
     "precision",
@@ -289,7 +291,7 @@ def anomaly_type_masks(
         water: Признак «в воде».
 
     Returns:
-        Маски точек по видам: ``short``, ``frozen``, ``displaced``, ``out_water``, ``in_water``.
+        Маски точек по видам: ``short``, ``frozen``, ``displaced``, ``out_water``, ``in_water``, ``disputed``.
     """
     starts, ends = anomaly_episodes(truth)
     length = np.zeros(truth.size, dtype=np.int64)
@@ -303,12 +305,20 @@ def anomaly_type_masks(
     local_speed = np.median(speed[index], axis=1)
     short = truth & (length <= SHORT_EPISODE_POINTS)
     frozen = truth & ~short & (local_speed < FROZEN_SPEED_MPS)
+    # Спорная точка: застывшая, в воде и достижимая от последней штатной точки перед эпизодом со скоростью не
+    # выше DISPUTED_SPEED_MPS — кинематически это может быть стоянка судна, попавшая в размеченный эпизод.
+    before = np.maximum.accumulate(np.where(~truth, np.arange(truth.size), -1))
+    has_before = before >= 0
+    before = np.where(has_before, before, 0)
+    offset = np.hypot(x_m - x_m[before], y_m - y_m[before])
+    reachable = has_before & (offset <= DISPUTED_SPEED_MPS * (time_s - time_s[before]) + DISPUTED_MARGIN_M)
     return {
         "short": short,
         "frozen": frozen,
         "displaced": truth & ~short & ~frozen,
         "out_water": truth & ~water,
         "in_water": truth & water,
+        "disputed": frozen & water & reachable,
     }
 
 

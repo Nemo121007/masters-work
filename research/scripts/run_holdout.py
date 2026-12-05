@@ -42,6 +42,7 @@ from app.anomaly_research.protocol import (  # noqa: E402  pylint: disable=wrong
     RESULTS_DIR,
     _mcc_curve,
     dev_track,
+    evaluate_subset,
     other_sets,
     save_results,
     select_score_threshold,
@@ -89,16 +90,6 @@ def train_tracks(regime: str, vessel: str, stands: str) -> list[Track]:
 def rows_for(method, family, regime, stands, track, predicted, scored=None, decided=None, note=""):
     """Строка результатов: метрики маски на отложенной части ряда."""
     mask = track.time_s >= holdout_start_s(track.name)
-    part = track.subset(mask)
-    metrics = evaluate_mask(
-        part.time_s,
-        part.x_m,
-        part.y_m,
-        part.truth,
-        np.asarray(predicted, dtype=bool)[mask],
-        None if scored is None else np.asarray(scored, dtype=bool)[mask],
-        None if decided is None else np.asarray(decided, dtype=np.float64)[mask],
-    )
     row = {
         "method": method,
         "family": family,
@@ -107,8 +98,8 @@ def rows_for(method, family, regime, stands, track, predicted, scored=None, deci
         "vessel": track.name,
         "sample": "holdout",
     }
-    row.update(metrics)
-    row.update({"n_points": float(len(part)), "n_anomaly": float(part.truth.sum()), "note": note})
+    row.update(evaluate_subset(track, mask, predicted, scored, decided))
+    row["note"] = note
     return [row]
 
 
