@@ -14,6 +14,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402  pylint: disable=wrong-import-position
 import numpy as np  # noqa: E402  pylint: disable=wrong-import-position
+import pandas as pd  # noqa: E402  pylint: disable=wrong-import-position
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
@@ -21,7 +22,9 @@ from app.anomaly_research.data import (
     STATUS_ANOMALY,
     STATUS_MOVE,
     STATUS_STAND,
+    UNLABELED_SETS,
     Track,
+    load_track,
 )  # noqa: E402  pylint: disable=wrong-import-position
 from app.anomaly_research.metrics import (
     anomaly_episodes,
@@ -78,10 +81,10 @@ def plot_segment(
     axes[0].set_xlabel("Восток от начала участка, км (масштаб оси искажён)")
     axes[0].set_ylabel("Север от начала участка, км")
     axes[0].legend(markerscale=3, fontsize=8)
-    for axis, label in ((axes[1], "Север, км (обрезано)"), (axes[2], "Восток, км (обрезано)")):
+    for axis, axis_label in ((axes[1], "Север, км (обрезано)"), (axes[2], "Восток, км (обрезано)")):
         axis.set_ylim(-reach * 1.05, reach * 1.05)
         axis.set_xlabel("Время от начала участка, ч")
-        axis.set_ylabel(label)
+        axis.set_ylabel(axis_label)
     axes[1].legend(fontsize=8)
     figure.suptitle(title)
     figure.tight_layout()
@@ -170,10 +173,59 @@ def error_maps() -> None:
     print("\n".join(lines))
 
 
+def unlabeled_maps() -> None:
+    """Развёртки по времени неразмеченных судов со срабатываниями двойного фильтра Калмана (без воды)."""
+    lines = [
+        "## Неразмеченные суда (`unlabeled_*.png`, `water_*.png`)",
+        "",
+        "`unlabeled_*.png` — координаты по времени; красным — срабатывания двойного фильтра Калмана без признака воды",
+        "(значения обрезаны по размаху принятых точек), зелёным — принятые заведомо неподвижные точки. Вопрос: похожи ли",
+        "красные участки на аномалии, а зелёные — на стоянки в порту?",
+        "",
+        "`water_*.png` — гладкий ход (принят фильтром, 1–15 м/с): оранжевым — точки вне воды. Вопрос: почему гладкий ход",
+        "неразмеченных судов почти весь вне воды — нет полигонов для района или признак посчитан иначе?",
+        "",
+    ]
+    for name in UNLABELED_SETS:
+        track = load_track(name)
+        rejected, _ = filters.dual_kalman_detector(track, switch_points=30)
+        step = np.hypot(np.diff(track.x_m, prepend=track.x_m[0]), np.diff(track.y_m, prepend=track.y_m[0]))
+        still = (pd.Series(step).rolling(60, min_periods=60).max().to_numpy() < 5.0) & ~rejected
+        days = track.time_s / 86_400.0
+        thin = max(len(track) // 150_000, 1)
+        figure, axes = plt.subplots(2, 1, figsize=(17, 8), sharex=True)
+        for axis, values, label in (
+            (axes[0], track.y_m / 1000.0, "Север, км"),
+            (axes[1], track.x_m / 1000.0, "Восток, км"),
+        ):
+            low, high = np.quantile(values[~rejected], [0.001, 0.999])
+            pad = 0.15 * (high - low) + 1.0
+            moving = ~rejected & ~still
+            axis.plot(days[moving][::thin], values[moving][::thin], ".", ms=1, color="tab:blue", label="принято")
+            axis.plot(
+                days[still][::thin], values[still][::thin], ".", ms=1, color="tab:green", label="принято, неподвижно"
+            )
+            clipped = np.clip(values[rejected], low - pad, high + pad)
+            axis.plot(
+                days[rejected][::thin], clipped[::thin], ".", ms=1, color="tab:red", alpha=0.4, label="срабатывание"
+            )
+            axis.set_ylim(low - 1.05 * pad, high + 1.05 * pad)
+            axis.set_ylabel(label)
+        axes[0].legend(markerscale=8, fontsize=8)
+        axes[1].set_xlabel("Время, сут")
+        figure.suptitle(f"{name}: срабатываний {rejected.mean():.3f}, неподвижных принятых точек {still.mean():.3f}")
+        figure.tight_layout()
+        figure.savefig(FIGURES_DIR / f"unlabeled_{name}.png", dpi=60)
+        plt.close(figure)
+        lines.append(f"- `unlabeled_{name}.png`, `water_{name}.png`")
+    (FIGURES_DIR / "README_unlabeled.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def main() -> None:
     """Строит все карты."""
     still_maps()
     error_maps()
+    unlabeled_maps()
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@
    "speed_limit": 9143.479006904214,
    "tau": 13.815510557964274,
    "min_points": 67,
-   "fit_seconds": 102.7
+   "fit_seconds": 94.2
   },
   "own": {
    "sigma_acc": 0.03605247475980894,
@@ -21,7 +21,7 @@
    "speed_limit": 139.37786044827547,
    "tau": 13.815510557964274,
    "min_points": 200,
-   "fit_seconds": 61.4
+   "fit_seconds": 56.3
   }
  },
  "2|keep": {
@@ -38,7 +38,7 @@
    "speed_limit": 9143.479006904214,
    "tau": 13.815510557964274,
    "min_points": 59,
-   "fit_seconds": 153.6
+   "fit_seconds": 141.5
   },
   "own": {
    "sigma_acc": 0.04122414936794176,
@@ -46,7 +46,7 @@
    "speed_limit": 50.0941042889912,
    "tau": 9.119188015687367,
    "min_points": 26,
-   "fit_seconds": 37.4
+   "fit_seconds": 34.6
   }
  },
  "3|keep": {
@@ -63,7 +63,7 @@
    "speed_limit": 139.37786044827547,
    "tau": 309.53560236755214,
    "min_points": 200,
-   "fit_seconds": 158.3
+   "fit_seconds": 146.2
   },
   "own": {
    "sigma_acc": 0.028497220496364693,
@@ -71,7 +71,7 @@
    "speed_limit": 1584.6689842211697,
    "tau": 13.815510557964274,
    "min_points": 45,
-   "fit_seconds": 32.7
+   "fit_seconds": 29.3
   }
  },
  "1|drop": {
@@ -88,7 +88,7 @@
    "speed_limit": 9143.479006904214,
    "tau": 7.356002933486223,
    "min_points": 77,
-   "fit_seconds": 84.2
+   "fit_seconds": 78.4
   },
   "own": {
    "sigma_acc": 0.04528852135181498,
@@ -96,7 +96,7 @@
    "speed_limit": 139.37786044827547,
    "tau": 12150.807546482281,
    "min_points": 200,
-   "fit_seconds": 27.4
+   "fit_seconds": 27.3
   }
  },
  "2|drop": {
@@ -113,7 +113,7 @@
    "speed_limit": 9143.479006904214,
    "tau": 13.815510557964274,
    "min_points": 89,
-   "fit_seconds": 83.5
+   "fit_seconds": 79.7
   },
   "own": {
    "sigma_acc": 0.029855288282643618,
@@ -121,7 +121,7 @@
    "speed_limit": 50.0941042889912,
    "tau": 8.388253265253011,
    "min_points": 39,
-   "fit_seconds": 25.5
+   "fit_seconds": 25.1
   }
  },
  "3|drop": {
@@ -138,7 +138,7 @@
    "speed_limit": 139.37786044827547,
    "tau": 3.5722165402886574,
    "min_points": 39,
-   "fit_seconds": 92.9
+   "fit_seconds": 87.4
   },
   "own": {
    "sigma_acc": 0.03326076739216513,
@@ -146,7 +146,7 @@
    "speed_limit": 613.8189789610998,
    "tau": 24.89698525332861,
    "min_points": 51,
-   "fit_seconds": 23.5
+   "fit_seconds": 23.1
   }
  }
 }
