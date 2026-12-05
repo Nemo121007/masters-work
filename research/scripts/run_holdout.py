@@ -1,9 +1,17 @@
-"""Финалисты и базовые линии на отложенной части размеченных наборов (считается один раз).
+"""Финалисты и базовые линии на отложенной части размеченных наборов: два варианта проверки.
 
-Запуск из корня проекта: ``python research/scripts/run_holdout.py``. Результат — ``research/results/holdout.csv``.
-Детектор проходит весь ряд судна (часть разработки и отложенную часть подряд), метрики — на отложенной части.
-Режимы: ``zero`` — без настройки; ``own`` — настройка на части разработки того же судна (то же судно, будущее
-время); ``lovo`` — настройка на частях разработки двух других судов (невиданное судно).
+Запуск из корня проекта: ``python research/scripts/run_holdout.py a`` или ``python research/scripts/run_holdout.py b``.
+
+Вариант ``a`` — прежняя граница: метрики на отложенной части (время не меньше 0.7 наибольшего времени набора);
+режим ``own`` настраивается на части разработки судна. Результат — ``research/results_2/holdout.csv``. Проверка не
+независимая: результаты первого прогона на этой части известны.
+
+Вариант ``b`` — блоки по времени: весь ряд судна делится на пять равных по времени блоков; метрики считаются на
+блоках 2–5; режим ``own`` для блока настраивается на всех предыдущих блоках (расширяющееся окно). Результат —
+``research/results_2/holdout_b.csv``.
+
+Детектор всегда проходит весь ряд судна подряд. Режимы: ``zero`` — без настройки; ``own`` — настройка на прошлом
+того же судна; ``lovo`` — настройка на частях разработки двух других судов (невиданное судно).
 """
 
 from __future__ import annotations
@@ -20,6 +28,9 @@ from sklearn.ensemble import HistGradientBoostingClassifier, IsolationForest
 from sklearn.preprocessing import RobustScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from run_filters import DUAL_GRID, dual_with_water  # noqa: E402  pylint: disable=wrong-import-position
 
 from app.anomaly_research import baselines, deep, filters  # noqa: E402  pylint: disable=wrong-import-position
 from app.anomaly_research.data import (  # noqa: E402  pylint: disable=wrong-import-position
@@ -29,13 +40,14 @@ from app.anomaly_research.data import (  # noqa: E402  pylint: disable=wrong-imp
     holdout_start_s,
     load_track,
 )
-from app.anomaly_research.features import (
+from app.anomaly_research.features import (  # noqa: E402  pylint: disable=wrong-import-position
     automaton_features,
     build_features,
-)  # noqa: E402  pylint: disable=wrong-import-position
+    dual_features,
+    kalman_features,
+)
 from app.anomaly_research.metrics import (
     confusion_counts,
-    evaluate_mask,
     mcc_from_counts,
 )  # noqa: E402  pylint: disable=wrong-import-position
 from app.anomaly_research.protocol import (  # noqa: E402  pylint: disable=wrong-import-position
@@ -54,23 +66,24 @@ DECISION_LAG_S = 300.0
 MAX_TRAIN_POINTS = 150_000
 BOUNDED_DELAY_GRID = (3, 5, 8, 12, 16, 20)
 DUAL_DEFAULT = {"switch_points": 30}
-DUAL_GRID = [
-    {
-        "tau": tau,
-        "confirm_points": confirm,
-        "speed_limit_mps": limit,
-        "switch_points": switch,
-        "reacquire_travel_m": travel,
-    }
-    for tau in (13.8, 30.0)
-    for confirm in (6, 20)
-    for limit in (15.0, 25.0)
-    for switch in (0, 30)
-    for travel in (0.0, 100.0)
-]
-
-
+N_BLOCKS = 5
+HOLDOUT_SHARE = 0.7
+KINEMATIC = "кинематические правила и фильтры"
+ML = "классическое машинное обучение"
+BOOSTING_VARIANTS = {
+    "Градиентный бустинг (задержка 5 мин, спутники и вода)": (True, False),
+    "Градиентный бустинг (задержка 5 мин, без спутников и воды)": (False, False),
+    "Градиентный бустинг и фильтры Калмана (задержка 5 мин, спутники и вода)": (True, True),
+    "Градиентный бустинг и фильтры Калмана (задержка 5 мин, без спутников и воды)": (False, True),
+}
+# Вариант проверки и номер блока: задаются в начале каждого задания (задания идут в отдельных процессах).
+_SPLIT: list[object] = ["a", 0]
 _FULL_TRACKS: dict[tuple[str, str], Track] = {}
+
+
+def set_split(split: tuple[str, int]) -> None:
+    """Запоминает вариант проверки (``a`` или ``b``) и номер оцениваемого блока для функций задания."""
+    _SPLIT[0], _SPLIT[1] = split
 
 
 def full_track(vessel: str, stands: str) -> Track:
@@ -81,24 +94,44 @@ def full_track(vessel: str, stands: str) -> Track:
     return _FULL_TRACKS[key]
 
 
+def block_bounds_s(vessel: str) -> tuple[float, float]:
+    """Границы оцениваемого блока варианта ``b`` по времени, с."""
+    block_s = holdout_start_s(vessel) / HOLDOUT_SHARE / N_BLOCKS
+    return _SPLIT[1] * block_s, (_SPLIT[1] + 1) * block_s
+
+
+def eval_mask(track: Track) -> np.ndarray:
+    """Маска оцениваемых точек ряда: отложенная часть (вариант ``a``) или блок (вариант ``b``)."""
+    if _SPLIT[0] == "a":
+        return track.time_s >= holdout_start_s(track.name)
+    first, last = block_bounds_s(track.name)
+    if _SPLIT[1] == N_BLOCKS - 1:
+        return track.time_s >= first
+    return (track.time_s >= first) & (track.time_s < last)
+
+
 def train_tracks(regime: str, vessel: str, stands: str) -> list[Track]:
-    """Обучающие ряды режима: часть разработки судна (``own``) или двух других судов (``lovo``)."""
-    names = (vessel,) if regime == "own" else other_sets(vessel)
-    return [dev_track(name, stands) for name in names]
+    """Обучающие ряды режима: прошлое судна (``own``) или части разработки двух других судов (``lovo``)."""
+    if regime == "lovo":
+        return [dev_track(name, stands) for name in other_sets(vessel)]
+    if _SPLIT[0] == "a":
+        return [dev_track(vessel, stands)]
+    track = full_track(vessel, stands)
+    return [track.subset(track.time_s < block_bounds_s(vessel)[0])]
 
 
 def rows_for(method, family, regime, stands, track, predicted, scored=None, decided=None, note=""):
-    """Строка результатов: метрики маски на отложенной части ряда."""
-    mask = track.time_s >= holdout_start_s(track.name)
+    """Строка результатов: метрики маски на оцениваемой части ряда."""
+    sample = "holdout" if _SPLIT[0] == "a" else f"block{_SPLIT[1] + 1}"
     row = {
         "method": method,
         "family": family,
         "regime": regime,
         "stands": stands,
         "vessel": track.name,
-        "sample": "holdout",
+        "sample": sample,
     }
-    row.update(evaluate_subset(track, mask, predicted, scored, decided))
+    row.update(evaluate_subset(track, eval_mask(track), predicted, scored, decided))
     row["note"] = note
     return [row]
 
@@ -108,33 +141,34 @@ def mcc_of(predicted: np.ndarray, truth: np.ndarray) -> float:
     return mcc_from_counts(*confusion_counts(predicted, truth))
 
 
-def zero_job(vessel: str, stands: str) -> list[dict[str, object]]:
-    """Методы без настройки: фильтры ИС, двойной фильтр Калмана, фильтры Калмана с параметрами kalman_intervals."""
+def zero_job(vessel: str, stands: str, split: tuple[str, int]) -> list[dict[str, object]]:
+    """Методы без настройки: фильтры ИС, фильтры Калмана с параметрами kalman_intervals, двойной фильтр Калмана."""
+    set_split(split)
     track = full_track(vessel, stands)
     rows = []
     for model, (predicted, scored, decided) in baselines.baseline_masks(track, baselines.REFERENCE_KALMAN).items():
         rows += rows_for(model, "базовые линии", "zero", stands, track, predicted, scored, decided)
-    predicted, decided = filters.dual_kalman_detector(track, **DUAL_DEFAULT)
-    removed = baselines.sat_water_removed(track)
-    family = "кинематические правила и фильтры"
-    rows += rows_for("Двойной фильтр Калмана", family, "zero", stands, track, predicted, None, decided)
-    rows += rows_for(
-        "Двойной фильтр Калмана + фильтры спутников и воды",
-        family,
-        "zero",
-        stands,
-        track,
-        predicted | removed,
-        None,
-        decided,
+    variants = (
+        ("none", "Двойной фильтр Калмана"),
+        ("candidate", "Двойной фильтр Калмана + вода на уровне кандидата"),
+        ("shore", "Двойной фильтр Калмана + вода с допуском у берега"),
+        ("point", "Двойной фильтр Калмана + фильтры спутников и воды"),
     )
+    for mode, name in variants:
+        predicted, decided = dual_with_water(track, {**DUAL_DEFAULT, "water_mode": mode})
+        rows += rows_for(name, KINEMATIC, "zero", stands, track, predicted, None, decided)
     return rows
 
 
-def kalman_job(regime: str, vessel: str, stands: str) -> list[dict[str, object]]:
+def kalman_job(regime: str, vessel: str, stands: str, split: tuple[str, int]) -> list[dict[str, object]]:
     """Базовые фильтры Калмана и интервалы с ограниченной задержкой, настроенные в режиме."""
+    set_split(split)
     track = full_track(vessel, stands)
-    trains = train_tracks(regime, vessel, stands)
+    trains = [
+        series for series in train_tracks(regime, vessel, stands) if series.truth.any() and not series.truth.all()
+    ]
+    if not trains:
+        return []
     params = baselines.fit_kalman_baseline(trains)
     note = json.dumps({key: round(value, 3) for key, value in params.items()})
     rows = []
@@ -154,8 +188,7 @@ def kalman_job(regime: str, vessel: str, stands: str) -> list[dict[str, object]]
             for change, truth, times in train_changes
         ),
     )
-    change = change_of(track)
-    bounded, decided = baselines.bounded_interval_mask(track.time_s, change, points)
+    bounded, decided = baselines.bounded_interval_mask(track.time_s, change_of(track), points)
     rows += rows_for(
         "Фильтр Калмана с интервалами, ограниченная задержка",
         "обнаружение смены режима",
@@ -170,55 +203,57 @@ def kalman_job(regime: str, vessel: str, stands: str) -> list[dict[str, object]]
     return rows
 
 
-def filter_job(regime: str, vessel: str, stands: str) -> list[dict[str, object]]:
+def filter_job(regime: str, vessel: str, stands: str, split: tuple[str, int]) -> list[dict[str, object]]:
     """Робастный фильтр WoLF (порог по обучающим рядам) и двойной фильтр Калмана с выбором по сетке."""
+    set_split(split)
     track = full_track(vessel, stands)
-    trains = train_tracks(regime, vessel, stands)
-    family = "кинематические правила и фильтры"
+    trains = [series for series in train_tracks(regime, vessel, stands) if series.truth.any()]
+    if not trains:
+        return []
     tau = select_score_threshold([(filters.kalman_scores(series, weighting="imq"), series.truth) for series in trains])
     scores = filters.kalman_scores(track, weighting="imq")
     scored = np.isfinite(scores)
+    wolf = np.where(scored, scores, -np.inf) > tau
     rows = rows_for(
-        "Робастный фильтр Калмана WoLF (IMQ)",
-        family,
-        regime,
-        stands,
-        track,
-        np.where(scored, scores, -np.inf) > tau,
-        scored,
-        None,
-        f"порог {tau:.4g}",
+        "Робастный фильтр Калмана WoLF (IMQ)", KINEMATIC, regime, stands, track, wolf, scored, None, f"{tau:.4g}"
     )
-    best = max(
-        DUAL_GRID,
-        key=lambda params: sum(
-            mcc_of(filters.dual_kalman_detector(series, **params)[0], series.truth) for series in trains
-        ),
-    )
-    predicted, decided = filters.dual_kalman_detector(track, **best)
-    rows += rows_for(
-        "Двойной фильтр Калмана, выбор по сетке", family, regime, stands, track, predicted, None, decided, str(best)
-    )
+    values = [
+        sum(mcc_of(dual_with_water(series, params)[0], series.truth) for series in trains) for params in DUAL_GRID
+    ]
+    for with_water, label in ((False, ", выбор по сетке"), (True, " с признаком воды, выбор по сетке")):
+        numbers = [n for n, params in enumerate(DUAL_GRID) if with_water or params["water_mode"] == "none"]
+        best = DUAL_GRID[max(numbers, key=lambda n: values[n])]
+        predicted, decided = dual_with_water(track, best)
+        rows += rows_for(
+            "Двойной фильтр Калмана" + label, KINEMATIC, regime, stands, track, predicted, None, decided, str(best)
+        )
     return rows
 
 
-def feature_table(track: Track, sensors: bool) -> pd.DataFrame:
-    """Признаки бустинга: причинные признаки с будущим окном и признаки автомата доверия."""
-    return pd.concat([build_features(track, lookahead=True, sensors=sensors), automaton_features(track)], axis=1)
+def feature_table(track: Track, sensors: bool, combine: bool) -> pd.DataFrame:
+    """Признаки бустинга: причинные признаки с будущим окном, автомат доверия; при ``combine`` — фильтры Калмана."""
+    parts = [build_features(track, lookahead=True, sensors=sensors), automaton_features(track)]
+    if combine:
+        parts += [kalman_features(track), dual_features(track)]
+    return pd.concat(parts, axis=1)
 
 
-def boosting_job(regime: str, vessel: str, stands: str, sensors: bool) -> list[dict[str, object]]:
-    """Градиентный бустинг по причинным признакам, обученный в режиме."""
+def boosting_job(regime: str, vessel: str, stands: str, name: str, split: tuple[str, int]) -> list[dict[str, object]]:
+    """Градиентный бустинг по причинным признакам (вариант ``name``), обученный в режиме."""
+    set_split(split)
+    sensors, combine = BOOSTING_VARIANTS[name]
     rng = np.random.default_rng(SEED)
     parts, labels = [], []
     for series in train_tracks(regime, vessel, stands):
-        frame = feature_table(series, sensors)
+        frame = feature_table(series, sensors, combine)
         rows = np.arange(len(series))
         if rows.size > MAX_TRAIN_POINTS:
             rows = np.sort(rng.choice(rows, MAX_TRAIN_POINTS, replace=False))
         parts.append(frame.iloc[rows])
         labels.append(series.truth[rows])
     y_train = np.concatenate(labels)
+    if len(np.unique(y_train)) < 2:
+        return []
     weights = np.concatenate([np.full(len(part), 1.0 / len(part)) for part in parts]) * len(y_train)
     model = HistGradientBoostingClassifier(max_iter=200, random_state=SEED).fit(
         pd.concat(parts), y_train, sample_weight=weights
@@ -227,23 +262,14 @@ def boosting_job(regime: str, vessel: str, stands: str, sensors: bool) -> list[d
     curves = [_mcc_curve(model.predict_proba(part)[:, 1], truth, grid) for part, truth in zip(parts, labels)]
     tau = float(grid[int(np.argmax(np.sum(curves, axis=0)))])
     track = full_track(vessel, stands)
-    probability = model.predict_proba(feature_table(track, sensors))[:, 1]
-    name = "Градиентный бустинг (задержка 5 мин, " + ("спутники и вода)" if sensors else "без спутников и воды)")
-    return rows_for(
-        name,
-        "классическое машинное обучение",
-        regime,
-        stands,
-        track,
-        probability > tau,
-        None,
-        track.time_s + DECISION_LAG_S,
-        f"порог {tau:.2f}",
-    )
+    probability = model.predict_proba(feature_table(track, sensors, combine))[:, 1]
+    decided = track.time_s + DECISION_LAG_S
+    return rows_for(name, ML, regime, stands, track, probability > tau, None, decided, f"порог {tau:.2f}")
 
 
-def forest_job(vessel: str, stands: str) -> list[dict[str, object]]:
+def forest_job(vessel: str, stands: str, split: tuple[str, int]) -> list[dict[str, object]]:
     """Изолирующий лес, обученный на неразмеченных наборах; порог — по обучающим рядам режима."""
+    set_split(split)
     rng = np.random.default_rng(SEED)
     samples = []
     for name in UNLABELED_SETS:
@@ -261,71 +287,63 @@ def forest_job(vessel: str, stands: str) -> list[dict[str, object]]:
     rows = []
     for regime in REGIMES:
         tau = select_score_threshold([(score(series), series.truth) for series in train_tracks(regime, vessel, stands)])
+        name = "Изолирующий лес (обучен на неразмеченных наборах)"
         rows += rows_for(
-            "Изолирующий лес (обучен на неразмеченных наборах)",
-            "классическое машинное обучение",
-            regime,
-            stands,
-            track,
-            scores > tau,
-            None,
-            track.time_s + DECISION_LAG_S,
-            f"порог {tau:.4g}",
+            name, ML, regime, stands, track, scores > tau, None, track.time_s + DECISION_LAG_S, f"{tau:.4g}"
         )
     return rows
 
 
-def gru_job(regime: str, vessel: str, stands: str) -> list[dict[str, object]]:
+def gru_job(regime: str, vessel: str, stands: str, split: tuple[str, int]) -> list[dict[str, object]]:
     """GRU с предобучением на неразмеченных наборах, со спутниками и водой, решение с задержкой 20 точек."""
+    set_split(split)
     torch.set_num_threads(1)
     trains = train_tracks(regime, vessel, stands)
     pretrained = deep.SequenceModel(deep.N_KINEMATIC_INPUTS + 2, 4, "gru")
     pretrained.load_state_dict(torch.load(RESULTS_DIR.parent / "cache" / "models" / "forecaster_gru_sensors.pt"))
-    model = deep.train_tagger(
-        [(deep.make_inputs(series, True), series.truth) for series in trains], "gru", pretrained=pretrained
-    )
+    parts = [(deep.make_inputs(series, True), series.truth) for series in trains]
+    model = deep.train_tagger(parts, "gru", pretrained=pretrained)
     outputs = [
-        (deep.tagger_scores(model, series, deep.make_inputs(series, True))["late"], series.truth) for series in trains
+        (deep.tagger_scores(model, series, inputs)["late"], truth) for series, (inputs, truth) in zip(trains, parts)
     ]
     tau = select_score_threshold(outputs, 100)
     track = full_track(vessel, stands)
     output = deep.tagger_scores(model, track, deep.make_inputs(track, True))
+    name = "GRU с предобучением (спутники и вода, задержка 20 точек)"
     return rows_for(
-        "GRU с предобучением (спутники и вода, задержка 20 точек)",
-        "глубокое обучение",
-        regime,
-        stands,
-        track,
-        output["late"] > tau,
-        None,
-        output["decided"],
-        f"порог {tau:.3f}",
+        name, "глубокое обучение", regime, stands, track, output["late"] > tau, None, output["decided"], f"{tau:.3f}"
     )
 
 
 def main() -> None:
-    """Считает финалистов на отложенной части и сохраняет таблицу."""
+    """Считает финалистов и базовые линии в выбранном варианте проверки и сохраняет таблицу."""
+    variant = sys.argv[1] if len(sys.argv) > 1 else "a"
+    if variant not in ("a", "b"):
+        raise SystemExit("Вариант проверки: a или b.")
+    splits = [("a", 0)] if variant == "a" else [("b", block) for block in range(1, N_BLOCKS)]
     jobs = []
-    for stands in ("keep", "drop"):
-        for vessel in LABELED_SETS:
-            jobs.append(delayed(zero_job)(vessel, stands))
-            jobs.append(delayed(forest_job)(vessel, stands))
-            for regime in REGIMES:
-                jobs.append(delayed(kalman_job)(regime, vessel, stands))
-                jobs.append(delayed(filter_job)(regime, vessel, stands))
-                jobs += [delayed(boosting_job)(regime, vessel, stands, sensors) for sensors in (True, False)]
-                if stands == "keep":
-                    jobs.append(delayed(gru_job)(regime, vessel, stands))
+    for split in splits:
+        for stands in ("keep", "drop") if variant == "a" else ("keep",):
+            for vessel in LABELED_SETS:
+                jobs.append(delayed(zero_job)(vessel, stands, split))
+                if variant == "a":
+                    jobs.append(delayed(forest_job)(vessel, stands, split))
+                for regime in REGIMES:
+                    jobs.append(delayed(kalman_job)(regime, vessel, stands, split))
+                    jobs.append(delayed(filter_job)(regime, vessel, stands, split))
+                    jobs += [delayed(boosting_job)(regime, vessel, stands, name, split) for name in BOOSTING_VARIANTS]
+                    if variant == "a" and stands == "keep":
+                        jobs.append(delayed(gru_job)(regime, vessel, stands, split))
     rows = [row for part in Parallel(n_jobs=5)(jobs) for row in part]
-    print("Результаты:", save_results(rows, "holdout"))
+    print("Результаты:", save_results(rows, "holdout" if variant == "a" else "holdout_b"))
     frame = pd.DataFrame(rows)
-    for stands in ("keep", "drop"):
-        wide = frame[frame["stands"] == stands].pivot_table(
-            index=["method", "regime"], columns="vessel", values=["mcc", "fp_share"], sort=False
-        )
-        wide[("mcc", "mean")] = wide["mcc"].mean(axis=1)
-        print(f"\nОтложенная часть, стоянки: {stands}")
-        print(wide.round(3).to_string())
+    for stands in frame["stands"].unique():
+        part = frame[frame["stands"] == stands]
+        wide = part.groupby(["method", "regime", "vessel"], sort=False)["mcc"].mean().unstack("vessel")
+        wide["mean"] = wide.mean(axis=1)
+        wide["lag_ok"] = part.groupby(["method", "regime"], sort=False)["lag_ok"].min()
+        print(f"\nВариант {variant}, стоянки: {stands}")
+        print(wide.round(3).sort_values("mean", ascending=False).to_string())
 
 
 if __name__ == "__main__":

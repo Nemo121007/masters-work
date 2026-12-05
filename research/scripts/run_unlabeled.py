@@ -1,7 +1,7 @@
-"""Финалисты без настройки на семи неразмеченных судах: показатели без разметки.
+"""Финалисты без настройки на неразмеченных судах: показатели без разметки.
 
 Запуск из корня проекта: ``python research/scripts/run_unlabeled.py``. Результат —
-``research/results/unlabeled.csv``. Показатели: доля срабатываний, число эпизодов срабатывания в сутки, доля
+``research/results_2/unlabeled.csv``. Показатели: доля срабатываний, число эпизодов срабатывания в сутки, доля
 переходов между принятыми точками со скоростью выше 25 м/с (остаточная неправдоподобность траектории), длина
 траектории по принятым точкам, согласие с двойным фильтром Калмана.
 """
@@ -52,6 +52,9 @@ def label_free_metrics(track: Track, predicted: np.ndarray, reference: np.ndarra
     dt = np.diff(time_s)
     speed = np.where(dt > 0, step / np.where(dt > 0, dt, 1.0), 0.0)
     starts, _ = anomaly_episodes(predicted)
+    # Заведомо неподвижные точки: за 60 точек ни одного шага больше 5 м (стоянка в порту либо застывшая позиция).
+    all_step = np.hypot(np.diff(track.x_m, prepend=track.x_m[0]), np.diff(track.y_m, prepend=track.y_m[0]))
+    still = pd.Series(all_step).rolling(60, min_periods=60).max().to_numpy() < 5.0
     days = (track.time_s[-1] - track.time_s[0]) / SECONDS_PER_DAY
     union = np.count_nonzero(predicted | reference)
     return {
@@ -60,7 +63,8 @@ def label_free_metrics(track: Track, predicted: np.ndarray, reference: np.ndarra
         "implausible_step_share": float(np.mean(speed > IMPLAUSIBLE_SPEED_MPS)) if speed.size else float("nan"),
         "implausible_steps": float(np.count_nonzero(speed > IMPLAUSIBLE_SPEED_MPS)),
         "accepted_path_km": float(step.sum() / 1000.0),
-        "alarm_out_of_water_share": float(np.mean(~track.water[predicted])) if predicted.any() else float("nan"),
+        "alarm_share_still": float(np.mean(predicted[still])) if still.any() else float("nan"),
+        "still_share": float(np.mean(still)),
         "jaccard_with_dual": np.count_nonzero(predicted & reference) / union if union else 1.0,
     }
 
@@ -86,16 +90,18 @@ def vessel_job(name: str, wolf_tau: float) -> list[dict[str, object]]:
     heuristic = np.ones(len(track), dtype=bool)
     if kept.any():
         heuristic[kept] = baselines.heuristic_filter_mask(track.subset(kept))
+    bounded, _ = baselines.bounded_interval_mask(track.time_s, change, 20)
+    candidate, _ = filters.dual_kalman_detector(track, switch_points=30, water=track.water, candidate_water_share=0.5)
     masks = {
         "Без фильтра": np.zeros(len(track), dtype=bool),
-        "Фильтры спутников и воды": removed,
+        "Фильтры спутников и воды (признак воды непригоден)": removed,
         "Фильтр спутников (меньше 3)": low_sat,
         "Медианный фильтр": baselines.median_filter_mask(track),
-        "Эвристический фильтр": heuristic,
-        "Фильтр Калмана с интервалами, параметры kalman_intervals": baselines.short_interval_mask(change, 20),
+        "Эвристический фильтр (после фильтра воды)": heuristic,
+        "Фильтр Калмана с интервалами, ограниченная задержка, параметры kalman_intervals": bounded,
         "Робастный фильтр Калмана WoLF (IMQ)": wolf,
         "Двойной фильтр Калмана": dual,
-        "Двойной фильтр Калмана + фильтры спутников и воды": dual | removed,
+        "Двойной фильтр Калмана + вода на уровне кандидата (признак воды непригоден)": candidate,
     }
     rows = []
     for method, predicted in masks.items():
@@ -116,7 +122,7 @@ def main() -> None:
     ]
     print("Результаты:", save_results(rows, "unlabeled"), f"; порог WoLF {wolf_tau:.4g}")
     frame = pd.DataFrame(rows)
-    for key in ("alarm_share", "alarm_episodes_per_day", "implausible_steps", "jaccard_with_dual"):
+    for key in ("alarm_share", "alarm_episodes_per_day", "implausible_steps", "alarm_share_still", "jaccard_with_dual"):
         print(f"\n{key}")
         print(frame.pivot_table(index="method", columns="vessel", values=key, sort=False).round(3).to_string())
 
