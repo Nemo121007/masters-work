@@ -1,4 +1,4 @@
-"""Карты для просмотра пользователем: неподвижные участки внутри эпизодов аномалии судна 2.
+"""Карты для просмотра пользователем: неподвижные участки судна 2 и характерные ошибки финалиста.
 
 Запуск из корня проекта: ``python research/scripts/make_maps.py``. Результат — ``research/figures_2/still_2_*.png``
 и подписи в ``research/figures_2/README.md`` (дописываются скриптами карт).
@@ -27,16 +27,20 @@ from app.anomaly_research.metrics import (
     anomaly_episodes,
     anomaly_type_masks,
 )  # noqa: E402  pylint: disable=wrong-import-position
-from app.anomaly_research.protocol import dev_track  # noqa: E402  pylint: disable=wrong-import-position
+from app.anomaly_research import filters  # noqa: E402  pylint: disable=wrong-import-position
+from app.anomaly_research.protocol import dev_track, sample_mask  # noqa: E402  pylint: disable=wrong-import-position
 
 FIGURES_DIR = Path(__file__).resolve().parents[1] / "figures_2"
 CONTEXT_S = 3 * 3600.0
 N_SEGMENTS = 8
+ERRORS_PER_KIND = 2
 COLORS = {STATUS_MOVE: "tab:blue", STATUS_STAND: "tab:green", STATUS_ANOMALY: "lightcoral"}
 LABELS = {STATUS_MOVE: "штатный ход", STATUS_STAND: "стоянка", STATUS_ANOMALY: "аномалия (прочие точки)"}
 
 
-def plot_segment(track: Track, first: int, last: int, path: Path, title: str) -> None:
+def plot_segment(
+    track: Track, first: int, last: int, path: Path, title: str, label: str = "неподвижный участок (размечен аномалией)"
+) -> None:
     """Карта и развёртка по времени неподвижного участка с тремя часами до и после.
 
     Args:
@@ -45,6 +49,7 @@ def plot_segment(track: Track, first: int, last: int, path: Path, title: str) ->
         last: Последняя точка участка.
         path: Файл рисунка.
         title: Заголовок.
+        label: Подпись выделенного участка в легенде.
     """
     window = (track.time_s >= track.time_s[first] - CONTEXT_S) & (track.time_s <= track.time_s[last] + CONTEXT_S)
     index = np.flatnonzero(window)
@@ -61,9 +66,7 @@ def plot_segment(track: Track, first: int, last: int, path: Path, title: str) ->
         axes[0].plot(x_km[mask], y_km[mask], ".", ms=3, color=color, label=LABELS[code])
         axes[1].plot(hours[mask], np.clip(y_km[mask], -reach, reach), ".", ms=3, color=color)
         axes[2].plot(hours[mask], np.clip(x_km[mask], -reach, reach), ".", ms=3, color=color)
-    axes[0].plot(
-        x_km[segment], y_km[segment], ".", ms=4, color="black", label="неподвижный участок (размечен аномалией)"
-    )
+    axes[0].plot(x_km[segment], y_km[segment], ".", ms=4, color="black", label=label)
     axes[1].plot(hours[segment], y_km[segment], ".", ms=4, color="black")
     axes[2].plot(hours[segment], x_km[segment], ".", ms=4, color="black")
     out_of_water = ~track.water[index]
@@ -86,7 +89,7 @@ def plot_segment(track: Track, first: int, last: int, path: Path, title: str) ->
     plt.close(figure)
 
 
-def main() -> None:
+def still_maps() -> None:
     """Строит карты самых длинных неподвижных участков внутри эпизодов судна 2 (часть разработки)."""
     track = dev_track("2")
     frozen = anomaly_type_masks(track.time_s, track.x_m, track.y_m, track.truth, track.water)["frozen"] & track.water
@@ -113,6 +116,64 @@ def main() -> None:
         lines.append(f"| `{name}` | {day:.2f} | {hours:.1f} | {last - first + 1} | {satellites:g} |")
     (FIGURES_DIR / "README_still.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
+
+
+def error_maps() -> None:
+    """Карты самых длинных пропусков и ложных срабатываний финалиста без настройки на выборке ``val``.
+
+    Финалист — двойной фильтр Калмана с водой на уровне кандидата. Ложные срабатывания делятся на стоянки
+    (по разметке) и штатный ход.
+    """
+    lines = [
+        "## Ошибки финалиста без настройки (`err_*.png`)",
+        "",
+        "Финалист — двойной фильтр Калмана с водой на уровне кандидата; выборка val части разработки. Чёрным —",
+        "участок ошибки. Вопрос: пропуск — это действительно аномалия? ложное срабатывание — действительно штатная точка?",
+        "",
+        "| Файл | Судно | Вид ошибки | Начало, сут | Длительность, ч | Точек |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for vessel in ("1", "2", "3"):
+        track = dev_track(vessel)
+        predicted, _ = filters.dual_kalman_detector(
+            track, switch_points=30, water=track.water, candidate_water_share=0.5
+        )
+        in_val = sample_mask(track, "val")
+        kinds = (
+            ("fn", "пропуск аномалии", track.truth & ~predicted & in_val, "пропущенный участок (размечен аномалией)"),
+            (
+                "fp_stand",
+                "срабатывание на стоянке",
+                (track.status == STATUS_STAND) & predicted & in_val,
+                "срабатывание (размечено стоянкой)",
+            ),
+            (
+                "fp_move",
+                "срабатывание на штатном ходу",
+                (track.status == STATUS_MOVE) & predicted & in_val,
+                "срабатывание (размечено штатным ходом)",
+            ),
+        )
+        for code, kind, mask, label in kinds:
+            starts, ends = anomaly_episodes(mask)
+            for number, k in enumerate(np.argsort(-(ends - starts))[:ERRORS_PER_KIND], start=1):
+                first, last = int(starts[k]), int(ends[k])
+                day = track.time_s[first] / 86_400.0
+                hours = (track.time_s[last] - track.time_s[first]) / 3600.0
+                name = f"err_{vessel}_{code}_{number}.png"
+                title = (
+                    f"Судно {vessel}, {kind} {number}: начало {day:.2f} сут, {hours:.1f} ч, {last - first + 1} точек"
+                )
+                plot_segment(track, first, last, FIGURES_DIR / name, title, label)
+                lines.append(f"| `{name}` | {vessel} | {kind} | {day:.2f} | {hours:.1f} | {last - first + 1} |")
+    (FIGURES_DIR / "README_errors.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("\n".join(lines))
+
+
+def main() -> None:
+    """Строит все карты."""
+    still_maps()
+    error_maps()
 
 
 if __name__ == "__main__":
