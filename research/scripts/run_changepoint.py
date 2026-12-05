@@ -144,26 +144,24 @@ def bounded_intervals(vessel: str, stands: str, params: dict[str, dict[str, floa
             )
 
         if regime == "lovo":
-            train = [(change_of(other), dev_track(other, stands).truth, None) for other in other_sets(vessel)]
+            train = [
+                (change_of(other), dev_track(other, stands).truth, None, dev_track(other, stands).time_s)
+                for other in other_sets(vessel)
+            ]
         else:
-            train = [(change_of(vessel), track.truth, sample_mask(track, "train"))]
+            train = [(change_of(vessel), track.truth, sample_mask(track, "train"), track.time_s)]
         best_points, best_value = BOUNDED_DELAY_GRID[0], -np.inf
         for points in BOUNDED_DELAY_GRID:
             value = 0.0
-            for change, truth, mask in train:
-                predicted = baselines.short_interval_mask(change, points)
+            for change, truth, mask, times in train:
+                predicted, _ = baselines.bounded_interval_mask(times, change, points)
                 if mask is not None:
                     predicted, truth = predicted[mask], truth[mask]
                 value += mcc_from_counts(*confusion_counts(predicted, truth))
             if value > best_value:
                 best_points, best_value = points, value
         change = change_of(vessel)
-        predicted = baselines.short_interval_mask(change, best_points)
-        ids = baselines.interval_ids(change)
-        starts = np.flatnonzero(np.r_[True, np.diff(ids) != 0])
-        confirm = np.minimum(starts[ids] + best_points - 1, len(track) - 1)
-        decided = np.minimum(baselines.interval_decided_at(track.time_s, change), track.time_s[confirm])
-        decided = np.maximum(decided, track.time_s)
+        predicted, decided = baselines.bounded_interval_mask(track.time_s, change, best_points)
         rows += result_rows(
             "Фильтр Калмана с интервалами, ограниченная задержка",
             FAMILY,

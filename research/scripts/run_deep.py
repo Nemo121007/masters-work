@@ -44,9 +44,14 @@ def forecaster_path(sensors: bool) -> Path:
 
 
 def train_forecaster_job(sensors: bool) -> None:
-    """Обучает модель прогноза шага на первых 400 тыс. строк каждого неразмеченного набора и сохраняет веса."""
+    """Обучает модель прогноза шага на первых 400 тыс. точках каждого неразмеченного набора и сохраняет веса."""
     torch.set_num_threads(1)
-    series = [deep.make_inputs(load_track(name, max_rows=UNLABELED_ROWS), sensors) for name in UNLABELED_SETS]
+    # Первые 400 тыс. точек с координатами: у части наборов начало файла — записи без координат.
+    series = []
+    for name in UNLABELED_SETS:
+        track = load_track(name)
+        series.append(deep.make_inputs(track.subset(slice(0, UNLABELED_ROWS)), sensors))
+        del track
     model = deep.train_forecaster(series)
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     torch.save(model.state_dict(), forecaster_path(sensors))

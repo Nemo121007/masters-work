@@ -48,14 +48,10 @@ class KalmanFilterRW:
                 СКО шума измерений, м.
         """
         if sigma_rw < 0.0:
-            raise ValueError(
-                "sigma_rw должен быть >= 0"
-            )
+            raise ValueError("sigma_rw должен быть >= 0")
 
         if sigma_meas <= 0.0:
-            raise ValueError(
-                "sigma_meas должен быть > 0"
-            )
+            raise ValueError("sigma_meas должен быть > 0")
 
         self.sigma_rw = float(sigma_rw)
         self.sigma_meas = float(sigma_meas)
@@ -103,14 +99,8 @@ class KalmanFilterRW:
         # Проверка входных данных
         # ==============================================================
 
-        if not (
-            len(x)
-            == len(y)
-            == len(time)
-        ):
-            raise ValueError(
-                "x, y и time должны иметь одинаковую длину"
-            )
+        if not (len(x) == len(y) == len(time)):
+            raise ValueError("x, y и time должны иметь одинаковую длину")
 
         x = np.asarray(
             x,
@@ -245,9 +235,7 @@ class KalmanFilterRW:
             dtype=np.float64,
         )
 
-        log_2pi = np.log(
-            2.0 * np.pi
-        )
+        log_2pi = np.log(2.0 * np.pi)
 
         dim = n_dim
 
@@ -263,10 +251,7 @@ class KalmanFilterRW:
             # Интервал времени в секундах
             # ----------------------------------------------------------
 
-            dt = (
-                time[k]
-                - time[k - 1]
-            ) / np.timedelta64(
+            dt = (time[k] - time[k - 1]) / np.timedelta64(
                 1,
                 "s",
             )
@@ -274,10 +259,7 @@ class KalmanFilterRW:
             dt = float(dt)
 
             if dt < 0.0:
-                raise ValueError(
-                    "time должен быть "
-                    "монотонно неубывающим"
-                )
+                raise ValueError("time должен быть " "монотонно неубывающим")
 
             # ----------------------------------------------------------
             # Process noise
@@ -285,16 +267,10 @@ class KalmanFilterRW:
             # Q = sigma_rw^2 * dt * I
             # ----------------------------------------------------------
 
-            Q = (
-                np.eye(
-                    n_dim,
-                    dtype=np.float64,
-                )
-                * (
-                    self.sigma_rw**2
-                    * dt
-                )
-            )
+            Q = np.eye(
+                n_dim,
+                dtype=np.float64,
+            ) * (self.sigma_rw**2 * dt)
 
             # ----------------------------------------------------------
             # Prediction
@@ -304,16 +280,9 @@ class KalmanFilterRW:
             # P_pred = F P F^T + Q
             # ----------------------------------------------------------
 
-            X_pred = (
-                F @ X_state
-            )
+            X_pred = F @ X_state
 
-            P_pred = (
-                F
-                @ P
-                @ F.T
-                + Q
-            )
+            P_pred = F @ P @ F.T + Q
 
             # ----------------------------------------------------------
             # Текущее измерение
@@ -336,10 +305,7 @@ class KalmanFilterRW:
             # ν = z - H X_pred
             # ----------------------------------------------------------
 
-            innovation = (
-                z
-                - H @ X_pred
-            )
+            innovation = z - H @ X_pred
 
             # ----------------------------------------------------------
             # Innovation covariance
@@ -347,35 +313,20 @@ class KalmanFilterRW:
             # S = H P_pred H^T + R
             # ----------------------------------------------------------
 
-            S = (
-                H
-                @ P_pred
-                @ H.T
-                + R
-            )
+            S = H @ P_pred @ H.T + R
 
             # Защита от небольшой численной
             # асимметрии.
-            S = 0.5 * (
-                S + S.T
-            )
+            S = 0.5 * (S + S.T)
 
             # ----------------------------------------------------------
             # Проверка S
             # ----------------------------------------------------------
 
-            sign, logdet = (
-                np.linalg.slogdet(S)
-            )
+            sign, logdet = np.linalg.slogdet(S)
 
-            if (
-                sign <= 0.0
-                or not np.isfinite(logdet)
-            ):
-                raise np.linalg.LinAlgError(
-                    "Матрица S не является "
-                    "положительно определённой"
-                )
+            if sign <= 0.0 or not np.isfinite(logdet):
+                raise np.linalg.LinAlgError("Матрица S не является " "положительно определённой")
 
             # ----------------------------------------------------------
             # Решение:
@@ -386,17 +337,12 @@ class KalmanFilterRW:
             # ----------------------------------------------------------
 
             try:
-                solved_innovation = (
-                    np.linalg.solve(
-                        S,
-                        innovation,
-                    )
+                solved_innovation = np.linalg.solve(
+                    S,
+                    innovation,
                 )
             except np.linalg.LinAlgError as exc:
-                raise np.linalg.LinAlgError(
-                    "Не удалось решить систему "
-                    "S * x = innovation"
-                ) from exc
+                raise np.linalg.LinAlgError("Не удалось решить систему " "S * x = innovation") from exc
 
             # ----------------------------------------------------------
             # Mahalanobis^2
@@ -404,12 +350,7 @@ class KalmanFilterRW:
             # M² = ν^T S^-1 ν
             # ----------------------------------------------------------
 
-            mahalanobis_dist = float(
-                (
-                    innovation.T
-                    @ solved_innovation
-                ).item()
-            )
+            mahalanobis_dist = float((innovation.T @ solved_innovation).item())
 
             # Защита от отрицательной
             # численной погрешности.
@@ -418,9 +359,7 @@ class KalmanFilterRW:
                 0.0,
             )
 
-            mahalanobis_sq[k] = (
-                mahalanobis_dist
-            )
+            mahalanobis_sq[k] = mahalanobis_dist
 
             # ----------------------------------------------------------
             # Log-likelihood
@@ -434,14 +373,7 @@ class KalmanFilterRW:
             #   )
             # ----------------------------------------------------------
 
-            log_likelihood[k] = (
-                -0.5
-                * (
-                    dim * log_2pi
-                    + logdet
-                    + mahalanobis_dist
-                )
-            )
+            log_likelihood[k] = -0.5 * (dim * log_2pi + logdet + mahalanobis_dist)
 
             # ----------------------------------------------------------
             # Kalman Gain
@@ -457,10 +389,7 @@ class KalmanFilterRW:
                     H @ P_pred,
                 ).T
             except np.linalg.LinAlgError as exc:
-                raise np.linalg.LinAlgError(
-                    "Не удалось вычислить "
-                    "Kalman Gain"
-                ) from exc
+                raise np.linalg.LinAlgError("Не удалось вычислить " "Kalman Gain") from exc
 
             # ----------------------------------------------------------
             # State update
@@ -468,10 +397,7 @@ class KalmanFilterRW:
             # X = X_pred + K ν
             # ----------------------------------------------------------
 
-            X_state = (
-                X_pred
-                + K @ innovation
-            )
+            X_state = X_pred + K @ innovation
 
             # ----------------------------------------------------------
             # Joseph form
@@ -485,36 +411,20 @@ class KalmanFilterRW:
             # ковариационной матрицы.
             # ----------------------------------------------------------
 
-            I_KH = (
-                I
-                - K @ H
-            )
+            I_KH = I - K @ H
 
-            P = (
-                I_KH
-                @ P_pred
-                @ I_KH.T
-                + K
-                @ R
-                @ K.T
-            )
+            P = I_KH @ P_pred @ I_KH.T + K @ R @ K.T
 
             # Симметризация.
-            P = 0.5 * (
-                P + P.T
-            )
+            P = 0.5 * (P + P.T)
 
             # ----------------------------------------------------------
             # Сохранение результата
             # ----------------------------------------------------------
 
-            filtered_x[k] = (
-                X_state[0, 0]
-            )
+            filtered_x[k] = X_state[0, 0]
 
-            filtered_y[k] = (
-                X_state[1, 0]
-            )
+            filtered_y[k] = X_state[1, 0]
 
         return (
             filtered_x,
@@ -529,35 +439,15 @@ if __name__ == "__main__":
     # Пример создания фильтра
     # ==============================================================
 
-    project_root = (
-        Path(__file__)
-        .parent
-        .parent
-        .parent
-    )
+    project_root = Path(__file__).parent.parent.parent
 
-    data_path = (
-        project_root
-        / "data"
-        / "post_processing"
-        / "example.csv"
-    )
+    data_path = project_root / "data" / "post_processing" / "example.csv"
 
-    pict_dir = (
-        project_root
-        / "data"
-        / "pict"
-    )
+    pict_dir = project_root / "data" / "pict"
 
-    true_dir = (
-        pict_dir
-        / "true"
-    )
+    true_dir = pict_dir / "true"
 
-    false_dir = (
-        pict_dir
-        / "false"
-    )
+    false_dir = pict_dir / "false"
 
     true_dir.mkdir(
         parents=True,
@@ -584,14 +474,8 @@ if __name__ == "__main__":
         sigma_meas=1 * 2.4,
     )
 
-    print(
-        "KalmanFilterRW initialized:"
-    )
+    print("KalmanFilterRW initialized:")
 
-    print(
-        f"  sigma_rw   = {kf.sigma_rw}"
-    )
+    print(f"  sigma_rw   = {kf.sigma_rw}")
 
-    print(
-        f"  sigma_meas = {kf.sigma_meas}"
-    )
+    print(f"  sigma_meas = {kf.sigma_meas}")

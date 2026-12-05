@@ -25,6 +25,8 @@ from app.anomaly_research.data import LABELED_SETS  # noqa: E402  pylint: disabl
 from app.anomaly_research.features import (  # noqa: E402  pylint: disable=wrong-import-position
     automaton_features,
     build_features,
+    dual_features,
+    kalman_features,
 )
 from app.anomaly_research.metrics import mcc_from_counts  # noqa: E402  pylint: disable=wrong-import-position
 from app.anomaly_research.protocol import (  # noqa: E402  pylint: disable=wrong-import-position
@@ -39,12 +41,22 @@ from app.anomaly_research.protocol import (  # noqa: E402  pylint: disable=wrong
 FAMILY = "классическое машинное обучение"
 MAX_TRAIN_POINTS_PER_VESSEL = 150_000
 SEED = 0
+# Набор признаков: будущее окно до 5 минут, спутники и вода, комбинация с фильтрами Калмана (оценка аномальности,
+# правдоподобие, состояние двойного фильтра как признаки модели).
 FEATURE_SETS = {
-    "задержка 5 мин, спутники и вода": (True, True),
-    "задержка 5 мин, без спутников и воды": (True, False),
-    "без задержки, спутники и вода": (False, True),
-    "без задержки, без спутников и воды": (False, False),
+    "задержка 5 мин, спутники и вода": (True, True, False),
+    "задержка 5 мин, без спутников и воды": (True, False, False),
+    "без задержки, спутники и вода": (False, True, False),
+    "без задержки, без спутников и воды": (False, False, False),
+    "задержка 5 мин, спутники и вода, фильтры Калмана": (True, True, True),
+    "задержка 5 мин, без спутников и воды, фильтры Калмана": (True, False, True),
 }
+# Лес и логистическая регрессия считаются только на основных наборах: в первом прогоне они повторяли бустинг.
+SECONDARY_FEATURE_SETS = (
+    "задержка 5 мин, спутники и вода",
+    "задержка 5 мин, без спутников и воды",
+    "задержка 5 мин, спутники и вода, фильтры Калмана",
+)
 MODELS = ("Градиентный бустинг", "Случайный лес", "Логистическая регрессия")
 DECISION_LAG_S = 300.0
 
@@ -70,13 +82,18 @@ def make_model(name: str) -> object:
     raise ValueError(f"Неизвестная модель: {name}.")
 
 
-def features_for(vessel: str, stands: str, lookahead: bool, sensors: bool) -> pd.DataFrame:
-    """Признаки части разработки судна; признаки автомата доверия — только с задержкой решения."""
+def features_for(vessel: str, stands: str, lookahead: bool, sensors: bool, combine: bool) -> pd.DataFrame:
+    """Признаки части разработки судна; признаки автомата доверия — только с задержкой решения.
+
+    При ``combine`` добавляются признаки фильтров Калмана и двойного фильтра Калмана.
+    """
     track = dev_track(vessel, stands)
-    frame = build_features(track, lookahead=lookahead, sensors=sensors)
+    parts = [build_features(track, lookahead=lookahead, sensors=sensors)]
     if lookahead:
-        frame = pd.concat([frame, automaton_features(track)], axis=1)
-    return frame
+        parts.append(automaton_features(track))
+    if combine:
+        parts += [kalman_features(track), dual_features(track)]
+    return pd.concat(parts, axis=1)
 
 
 def best_threshold(probability: np.ndarray, truth: np.ndarray, groups: np.ndarray) -> float:
@@ -118,13 +135,13 @@ def run_job(model_name: str, feature_set: str, regime: str, vessel: str, stands:
     Returns:
         Строки таблицы результатов.
     """
-    lookahead, sensors = FEATURE_SETS[feature_set]
+    lookahead, sensors, combine = FEATURE_SETS[feature_set]
     rng = np.random.default_rng(SEED)
     parts, labels, groups = [], [], []
     sources = other_sets(vessel) if regime == "lovo" else (vessel,)
     for number, source in enumerate(sources):
         track = dev_track(source, stands)
-        frame = features_for(source, stands, lookahead, sensors)
+        frame = features_for(source, stands, lookahead, sensors, combine)
         rows = np.arange(len(track)) if regime == "lovo" else np.flatnonzero(sample_mask(track, "train"))
         if rows.size > MAX_TRAIN_POINTS_PER_VESSEL:
             rows = np.sort(rng.choice(rows, MAX_TRAIN_POINTS_PER_VESSEL, replace=False))
@@ -146,7 +163,7 @@ def run_job(model_name: str, feature_set: str, regime: str, vessel: str, stands:
     model.fit(x_train, y_train, **fit_arguments)
     tau = best_threshold(model.predict_proba(x_train)[:, 1], y_train, group)
     track = dev_track(vessel, stands)
-    probability = model.predict_proba(features_for(vessel, stands, lookahead, sensors))[:, 1]
+    probability = model.predict_proba(features_for(vessel, stands, lookahead, sensors, combine))[:, 1]
     decided = track.time_s + DECISION_LAG_S if lookahead else None
     note = f"порог {tau:.2f}; обучение {time.perf_counter() - started:.0f} с; точек {len(x_train)}"
     return result_rows(
@@ -163,7 +180,8 @@ def main() -> None:
         for feature_set in FEATURE_SETS
         for regime in ("lovo", "own")
         for vessel in LABELED_SETS
-        if stands == "keep" or model == "Градиентный бустинг"
+        if (stands == "keep" or model == "Градиентный бустинг")
+        and (model == "Градиентный бустинг" or feature_set in SECONDARY_FEATURE_SETS)
     ]
     parts = Parallel(n_jobs=5)(delayed(run_job)(*job) for job in jobs)
     rows = [row for part in parts for row in part]

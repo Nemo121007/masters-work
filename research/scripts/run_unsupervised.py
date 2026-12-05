@@ -56,7 +56,7 @@ def main() -> None:
     rng = np.random.default_rng(SEED)
     samples = []
     for name in UNLABELED_SETS:
-        frame = build_features(load_track(name, max_rows=UNLABELED_ROWS), lookahead=True, sensors=False)
+        frame = build_features(load_track(name).subset(slice(0, UNLABELED_ROWS)), lookahead=True, sensors=False)
         samples.append(frame.iloc[np.sort(rng.choice(len(frame), POINTS_PER_SET, replace=False))])
     train = pd.concat(samples)
     rows = []

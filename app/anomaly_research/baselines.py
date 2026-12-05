@@ -444,6 +444,35 @@ def interval_decided_at(time_s: np.ndarray, change: np.ndarray) -> np.ndarray:
     return time_s[np.minimum(interval_end[ids] + 1, time_s.size - 1)]
 
 
+def bounded_interval_mask(
+    time_s: np.ndarray, change: np.ndarray, min_points: int, max_lag_s: float = 300.0
+) -> tuple[np.ndarray, np.ndarray]:
+    """Разметка по длине интервала с ограниченной задержкой решения.
+
+    Точка — штатная, если её интервал набрал ``min_points`` точек не позже ``max_lag_s`` после неё; иначе —
+    аномалия. Решение известно в момент ``min_points``-й точки интервала, в момент обрыва интервала или через
+    ``max_lag_s`` — что раньше; поэтому задержка решения не превышает ``max_lag_s`` и на разрывах по времени.
+
+    Args:
+        time_s: Время точек, с.
+        change: Маска точек смены режима.
+        min_points: Наименьшая длина штатного интервала, точки.
+        max_lag_s: Наибольшая задержка решения, с.
+
+    Returns:
+        Маска точек, отнесённых к аномалии, и моменты решения, с.
+    """
+    ids = interval_ids(change)
+    starts = np.flatnonzero(np.r_[True, np.diff(ids) != 0])
+    length = np.bincount(ids)[ids]
+    confirm = np.minimum(starts[ids] + min_points - 1, time_s.size - 1)
+    deadline = time_s + max_lag_s
+    confirmed = (length >= min_points) & (time_s[confirm] <= deadline)
+    ended = interval_decided_at(time_s, change)
+    decided = np.where(confirmed, np.maximum(time_s[confirm], time_s), np.minimum(np.maximum(ended, time_s), deadline))
+    return ~confirmed, decided
+
+
 # pylint: disable=unsubscriptable-object
 def frozen_interval_mask(track: Track, change: np.ndarray, min_points: int) -> np.ndarray:
     """Разметка по длине интервала с правилом застывшей позиции.

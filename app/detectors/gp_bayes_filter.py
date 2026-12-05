@@ -124,9 +124,7 @@ class GpEkfModel:
         self._target_scale = np.maximum(self._target_scale, floors)
         standardized_in = (inputs - self._input_center) / self._input_scale
         standardized_out = (targets - self._target_center) / self._target_scale
-        self.lengthscale, self.noise, chol, alpha = _select_hyperparameters(
-            standardized_in, standardized_out
-        )
+        self.lengthscale, self.noise, chol, alpha = _select_hyperparameters(standardized_in, standardized_out)
         self._train_z = standardized_in
         self.n_support = int(len(standardized_in))
         self._chol = chol
@@ -207,9 +205,7 @@ def _transition_sample(
     if len(chosen) > support:
         grid = np.linspace(0, len(chosen) - 1, support).astype(int)
         chosen = chosen[grid]
-    inputs = np.column_stack(
-        [velocity_east[chosen], velocity_north[chosen], step_dt[chosen + 1]]
-    )
+    inputs = np.column_stack([velocity_east[chosen], velocity_north[chosen], step_dt[chosen + 1]])
     dt = step_dt[chosen + 1]
     residual_east = (xy[chosen + 1, 0] - xy[chosen, 0]) - velocity_east[chosen] * dt
     residual_north = (xy[chosen + 1, 1] - xy[chosen, 1]) - velocity_north[chosen] * dt
@@ -219,9 +215,7 @@ def _transition_sample(
     return inputs, targets
 
 
-def _select_hyperparameters(
-    features: np.ndarray, targets: np.ndarray
-) -> tuple[float, float, np.ndarray, np.ndarray]:
+def _select_hyperparameters(features: np.ndarray, targets: np.ndarray) -> tuple[float, float, np.ndarray, np.ndarray]:
     """Длина корреляции и шум — максимум лог-правдоподобия на короткой сетке."""
     best_score = -np.inf
     best = None

@@ -1,0 +1,152 @@
+{
+ "1|keep": {
+  "zero": {
+   "sigma_acc": 0.017,
+   "sigma_meas": 1.6,
+   "speed_limit": 14.24,
+   "tau": 11.047,
+   "min_points": 34
+  },
+  "lovo": {
+   "sigma_acc": 0.027032817764742794,
+   "sigma_meas": 10.361674808916593,
+   "speed_limit": 9143.479006904214,
+   "tau": 13.815510557964274,
+   "min_points": 67,
+   "fit_seconds": 102.7
+  },
+  "own": {
+   "sigma_acc": 0.03605247475980894,
+   "sigma_meas": 3.1573192909877315,
+   "speed_limit": 139.37786044827547,
+   "tau": 13.815510557964274,
+   "min_points": 200,
+   "fit_seconds": 61.4
+  }
+ },
+ "2|keep": {
+  "zero": {
+   "sigma_acc": 0.017,
+   "sigma_meas": 1.6,
+   "speed_limit": 14.24,
+   "tau": 11.047,
+   "min_points": 34
+  },
+  "lovo": {
+   "sigma_acc": 0.02279847359963881,
+   "sigma_meas": 10.388938735309846,
+   "speed_limit": 9143.479006904214,
+   "tau": 13.815510557964274,
+   "min_points": 59,
+   "fit_seconds": 153.6
+  },
+  "own": {
+   "sigma_acc": 0.04122414936794176,
+   "sigma_meas": 3.2194735104733208,
+   "speed_limit": 50.0941042889912,
+   "tau": 9.119188015687367,
+   "min_points": 26,
+   "fit_seconds": 37.4
+  }
+ },
+ "3|keep": {
+  "zero": {
+   "sigma_acc": 0.017,
+   "sigma_meas": 1.6,
+   "speed_limit": 14.24,
+   "tau": 11.047,
+   "min_points": 34
+  },
+  "lovo": {
+   "sigma_acc": 0.03902675075724048,
+   "sigma_meas": 3.172892975908265,
+   "speed_limit": 139.37786044827547,
+   "tau": 309.53560236755214,
+   "min_points": 200,
+   "fit_seconds": 158.3
+  },
+  "own": {
+   "sigma_acc": 0.028497220496364693,
+   "sigma_meas": 13.755322927745812,
+   "speed_limit": 1584.6689842211697,
+   "tau": 13.815510557964274,
+   "min_points": 45,
+   "fit_seconds": 32.7
+  }
+ },
+ "1|drop": {
+  "zero": {
+   "sigma_acc": 0.017,
+   "sigma_meas": 1.6,
+   "speed_limit": 14.24,
+   "tau": 11.047,
+   "min_points": 34
+  },
+  "lovo": {
+   "sigma_acc": 0.0304986428940944,
+   "sigma_meas": 13.077732478900494,
+   "speed_limit": 9143.479006904214,
+   "tau": 7.356002933486223,
+   "min_points": 77,
+   "fit_seconds": 84.2
+  },
+  "own": {
+   "sigma_acc": 0.04528852135181498,
+   "sigma_meas": 4.113845909690216,
+   "speed_limit": 139.37786044827547,
+   "tau": 12150.807546482281,
+   "min_points": 200,
+   "fit_seconds": 27.4
+  }
+ },
+ "2|drop": {
+  "zero": {
+   "sigma_acc": 0.017,
+   "sigma_meas": 1.6,
+   "speed_limit": 14.24,
+   "tau": 11.047,
+   "min_points": 34
+  },
+  "lovo": {
+   "sigma_acc": 0.02862049619580989,
+   "sigma_meas": 13.60614648665466,
+   "speed_limit": 9143.479006904214,
+   "tau": 13.815510557964274,
+   "min_points": 89,
+   "fit_seconds": 83.5
+  },
+  "own": {
+   "sigma_acc": 0.029855288282643618,
+   "sigma_meas": 3.086323581469616,
+   "speed_limit": 50.0941042889912,
+   "tau": 8.388253265253011,
+   "min_points": 39,
+   "fit_seconds": 25.5
+  }
+ },
+ "3|drop": {
+  "zero": {
+   "sigma_acc": 0.017,
+   "sigma_meas": 1.6,
+   "speed_limit": 14.24,
+   "tau": 11.047,
+   "min_points": 34
+  },
+  "lovo": {
+   "sigma_acc": 0.039693617830055414,
+   "sigma_meas": 3.615496172903233,
+   "speed_limit": 139.37786044827547,
+   "tau": 3.5722165402886574,
+   "min_points": 39,
+   "fit_seconds": 92.9
+  },
+  "own": {
+   "sigma_acc": 0.03326076739216513,
+   "sigma_meas": 18.148066633662406,
+   "speed_limit": 613.8189789610998,
+   "tau": 24.89698525332861,
+   "min_points": 51,
+   "fit_seconds": 23.5
+  }
+ }
+}

@@ -6,7 +6,6 @@ from app.evaluation.trajectory_metrics import TrajectoryMetrics
 from app.evaluation.series import TrajectorySeries
 from app.evaluation.temporal_metrics import TemporalMetrics
 
-
 __all__ = [
     "ClassificationMetrics",
     "GeospatialMetrics",

@@ -15,8 +15,8 @@ from joblib import Parallel, delayed
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from app.anomaly_research import filters, kinematic  # noqa: E402  pylint: disable=wrong-import-position
-from app.anomaly_research.data import LABELED_SETS  # noqa: E402  pylint: disable=wrong-import-position
+from app.anomaly_research import baselines, filters, kinematic  # noqa: E402  pylint: disable=wrong-import-position
+from app.anomaly_research.data import LABELED_SETS, load_track  # noqa: E402  pylint: disable=wrong-import-position
 from app.anomaly_research.protocol import (  # noqa: E402  pylint: disable=wrong-import-position
     dev_track,
     evaluate_track,
@@ -78,58 +78,91 @@ AUTOMATON_VARIANTS = {
 
 DUAL_NAME = "Двойной фильтр Калмана"
 DUAL_DEFAULT = {"switch_points": 30}
+WATER_MODES = ("none", "candidate", "shore", "point")
 DUAL_GRID = [
     {
         "tau": tau,
         "confirm_points": confirm,
         "speed_limit_mps": limit,
-        "switch_points": switch,
+        "switch_points": 30,
         "reacquire_travel_m": travel,
+        "water_mode": water_mode,
     }
+    for water_mode in WATER_MODES
     for tau in (13.8, 30.0)
     for confirm in (6, 20)
     for limit in (15.0, 25.0)
-    for switch in (0, 30)
     for travel in (0.0, 100.0)
 ]
+GRID_LABELS = {False: ", выбор по сетке", True: " с признаком воды, выбор по сетке"}
+SCALE_FACTORS = (0.5, 0.7)
+
+
+def dual_with_water(track, params: dict[str, object]) -> tuple[np.ndarray, np.ndarray]:
+    """Двойной фильтр Калмана с выбранным способом учёта признака воды.
+
+    Способы: ``none`` — без воды; ``candidate`` — захват кандидата только при доле его точек в воде не меньше
+    0.5; ``shore`` — фильтр воды с допуском у берега (150 м, 1 м/с) поверх детектора; ``point`` — поточечные
+    фильтры спутников и воды поверх детектора.
+
+    Args:
+        track: Ряд судна.
+        params: Параметры двойного фильтра и ключ ``water_mode``.
+
+    Returns:
+        Маска точек, отнесённых к аномалии, и моменты решения, с.
+    """
+    arguments = {key: value for key, value in params.items() if key != "water_mode"}
+    mode = params.get("water_mode", "none")
+    if mode == "candidate":
+        arguments.update(water=track.water, candidate_water_share=0.5)
+    predicted, decided = filters.dual_kalman_detector(track, **arguments)
+    if mode == "shore":
+        predicted = filters.shore_tolerant_water_mask(track, predicted, slow_speed_mps=1.0, radius_m=150.0)
+    elif mode == "point":
+        predicted = predicted | baselines.sat_water_removed(track)
+    return predicted, decided
 
 
 def dual_job(vessel: str, stands: str, params: dict[str, float]):
     """Маска и моменты решения двойного фильтра Калмана на части разработки судна."""
-    predicted, decided = filters.dual_kalman_detector(dev_track(vessel, stands), **params)
+    predicted, decided = dual_with_water(dev_track(vessel, stands), params)
     return vessel, stands, predicted, decided
 
 
-def dual_rows(outputs: list[tuple], stands: str) -> list[dict[str, object]]:
-    """Двойной фильтр Калмана: параметры по умолчанию и выбор по сетке в режимах ``lovo`` и ``own``.
+def dual_rows(outputs: list[tuple], stands: str, with_water: bool) -> list[dict[str, object]]:
+    """Двойной фильтр Калмана: выбор параметров по сетке в режимах ``lovo`` и ``own``.
 
     Args:
         outputs: Результаты ``dual_job`` по сетке: (номер набора параметров, судно, режим стоянок, маска,
             моменты решения).
         stands: Режим стоянок.
+        with_water: ``True`` — сетка со всеми способами учёта воды, ``False`` — только без воды.
 
     Returns:
         Строки таблицы результатов.
     """
+    numbers = [n for n, params in enumerate(DUAL_GRID) if with_water or params["water_mode"] == "none"]
     table = {(number, vessel): (mask, moments) for number, vessel, mode, mask, moments in outputs if mode == stands}
     value = {
-        (number, vessel, sample): evaluate_track(dev_track(vessel, stands), mask, None, None, sample)["mcc"]
-        for (number, vessel), (mask, _) in table.items()
+        (number, vessel, sample): evaluate_track(
+            dev_track(vessel, stands), table[number, vessel][0], None, None, sample
+        )["mcc"]
+        for number in numbers
+        for vessel in LABELED_SETS
         for sample in ("dev", "train")
     }
     rows = []
     for vessel in LABELED_SETS:
         track = dev_track(vessel, stands)
         choices = {
-            "lovo": max(
-                range(len(DUAL_GRID)), key=lambda n: sum(value[n, o, "dev"] for o in LABELED_SETS if o != vessel)
-            ),
-            "own": max(range(len(DUAL_GRID)), key=lambda n: value[n, vessel, "train"]),
+            "lovo": max(numbers, key=lambda n: sum(value[n, o, "dev"] for o in LABELED_SETS if o != vessel)),
+            "own": max(numbers, key=lambda n: value[n, vessel, "train"]),
         }
         for regime, number in choices.items():
             mask, moments = table[number, vessel]
             rows += result_rows(
-                DUAL_NAME + ", выбор по сетке",
+                DUAL_NAME + GRID_LABELS[with_water],
                 FAMILY,
                 regime,
                 stands,
@@ -171,7 +204,34 @@ def main() -> None:
     )
     grid_outputs = [(job[0], *output) for job, output in zip(grid_jobs, grid_outputs)]
     for stands in ("keep", "drop"):
-        rows += dual_rows(grid_outputs, stands)
+        rows += dual_rows(grid_outputs, stands, with_water=False)
+        rows += dual_rows(grid_outputs, stands, with_water=True)
+        for vessel in LABELED_SETS:
+            track = dev_track(vessel, stands)
+            for mode, label in (
+                ("candidate", "вода на уровне кандидата"),
+                ("shore", "вода с допуском у берега"),
+                ("point", "фильтры спутников и воды"),
+            ):
+                predicted, decided = dual_with_water(track, {**DUAL_DEFAULT, "water_mode": mode})
+                rows += result_rows(
+                    f"{DUAL_NAME} + {label}", FAMILY, "zero", stands, track, predicted, None, decided, mode
+                )
+            # Чувствительность к неизвестному масштабу оси восток–запад: те же параметры на сжатой оси x.
+            for factor in SCALE_FACTORS:
+                scaled = load_track(vessel, part="dev", stands=stands, x_scale=factor)
+                predicted, decided = filters.dual_kalman_detector(scaled, **DUAL_DEFAULT)
+                rows += result_rows(
+                    f"{DUAL_NAME}, ось x × {factor:g}",
+                    FAMILY,
+                    "zero",
+                    stands,
+                    scaled,
+                    predicted,
+                    None,
+                    decided,
+                    "масштаб",
+                )
     jobs = [
         (method, vessel, stands) for stands in ("keep", "drop") for method in SCORE_METHODS for vessel in LABELED_SETS
     ]

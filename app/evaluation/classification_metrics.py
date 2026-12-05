@@ -87,7 +87,7 @@ class ClassificationMetrics:
         """
         Коэффициент корреляции Мэттьюса по точкам ряда.
 
-        Args: 
+        Args:
             prediction: траектория с предсказаниями модели.
             ground_truth: эталонная траектория.
 
@@ -111,15 +111,13 @@ class ClassificationMetrics:
         Returns:
             Tuple[float, float, float, float]: (precision, recall, F1, MCC).
         """
-        true_positive, false_positive, false_negative, true_negative = (
-            ClassificationMetrics.confusion_counts(prediction, ground_truth)
+        true_positive, false_positive, false_negative, true_negative = ClassificationMetrics.confusion_counts(
+            prediction, ground_truth
         )
         precision = ClassificationMetrics.__ratio(true_positive, true_positive + false_positive)
         recall = ClassificationMetrics.__ratio(true_positive, true_positive + false_negative)
         f1 = ClassificationMetrics.__ratio(2.0 * true_positive, 2.0 * true_positive + false_positive + false_negative)
-        mcc = ClassificationMetrics.__mcc_from_counts(
-            true_positive, false_positive, false_negative, true_negative
-        )
+        mcc = ClassificationMetrics.__mcc_from_counts(true_positive, false_positive, false_negative, true_negative)
         return precision, recall, f1, mcc
 
     @staticmethod
@@ -140,10 +138,10 @@ class ClassificationMetrics:
 
     @staticmethod
     def __mcc_from_counts(
-            true_positive: float,
-            false_positive: float,
-            false_negative: float,
-            true_negative: float,
+        true_positive: float,
+        false_positive: float,
+        false_negative: float,
+        true_negative: float,
     ) -> float:
         """
         Вычисляет коэффициент корреляции Мэттьюса по точкам ряда.

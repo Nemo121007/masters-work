@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from app.anomaly_research.data import Track
-from app.anomaly_research.filters import dual_kalman_detector
+from app.anomaly_research.filters import dual_kalman_detector, kalman_scores
 from app.anomaly_research.kinematic import MAX_LOOKAHEAD_S, neighbor_speeds, support_share, trust_automaton
 
 LAGS = (1, 2, 3, 5, 10, 20, 30)
@@ -183,3 +183,31 @@ def dual_features(track: Track) -> pd.DataFrame:
     """
     rejected, _ = dual_kalman_detector(track, switch_points=30)
     return _detector_features(track, rejected, "dual")
+
+
+def kalman_features(track: Track) -> pd.DataFrame:
+    """Признаки фильтров Калмана для комбинации с моделями по признакам (причинные, без задержки решения).
+
+    Квадрат нормированной инновации и логарифм правдоподобия точки у обычного фильтра и у робастного фильтра
+    WoLF (IMQ), их скользящие среднее и максимум по 10 прошлым точкам.
+
+    Args:
+        track: Ряд судна.
+
+    Returns:
+        Таблица (N, 8), ``np.float32``; точка без оценки — −1.
+    """
+    columns = {}
+    for name, weighting in (("plain", "plain"), ("imq", "imq")):
+        loglike = np.full(len(track), np.nan)
+        nis = np.log1p(kalman_scores(track, weighting=weighting, loglike=loglike))
+        columns[f"kalman_{name}_nis"] = nis
+        columns[f"kalman_{name}_loglike"] = np.maximum(loglike, -1e4)
+        series = pd.Series(nis)
+        columns[f"kalman_{name}_nis_mean10"] = series.rolling(10, min_periods=1).mean().to_numpy()
+        columns[f"kalman_{name}_nis_max10"] = series.rolling(10, min_periods=1).max().to_numpy()
+    frame = pd.DataFrame(columns)
+    # Правдоподобие отрицательно: пропуск кодируется значением ниже любого возможного.
+    for name in ("plain", "imq"):
+        frame[f"kalman_{name}_loglike"] = frame[f"kalman_{name}_loglike"].fillna(-2e4)
+    return frame.fillna(MISSING_VALUE).astype(np.float32)

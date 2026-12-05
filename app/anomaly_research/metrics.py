@@ -238,7 +238,11 @@ def evaluate_mask(
 
 
 def event_metrics(
-    time_s: np.ndarray, truth: np.ndarray, detected_points: np.ndarray, decision_delays: np.ndarray, detected: np.ndarray
+    time_s: np.ndarray,
+    truth: np.ndarray,
+    detected_points: np.ndarray,
+    decision_delays: np.ndarray,
+    detected: np.ndarray,
 ) -> dict[str, float]:
     """Событийные метрики: доля эпизодов, найденных за 5 минут, и ложные эпизоды срабатывания в сутки.
 

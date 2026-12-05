@@ -655,12 +655,8 @@ def _draw_prediction_map(
     fp_mask = ~gt_anomaly & pred_anomaly
     _scatter_mask(axis, lon, lat, tn_mask, s=normal_size, c=_COLOR_NORMAL, zorder=3, linewidths=0.15)
     _scatter_mask(axis, lon, lat, tp_mask, s=hit_size, c=_COLOR_HIT, zorder=4, linewidths=0.15)
-    _scatter_mask(
-        axis, lon, lat, fn_mask, s=miss_size, c=_COLOR_ANOMALY, marker="X", zorder=5, linewidths=0.6
-    )
-    _scatter_mask(
-        axis, lon, lat, fp_mask, s=false_size, c=_COLOR_FALSE, marker="^", zorder=5, linewidths=0.15
-    )
+    _scatter_mask(axis, lon, lat, fn_mask, s=miss_size, c=_COLOR_ANOMALY, marker="X", zorder=5, linewidths=0.6)
+    _scatter_mask(axis, lon, lat, fp_mask, s=false_size, c=_COLOR_FALSE, marker="^", zorder=5, linewidths=0.15)
     axis.set_title("Разметка модели")
     axis.legend(
         handles=[
@@ -813,9 +809,7 @@ if __name__ == "__main__":
     demo_predicted[8:10] = 0.0
     demo_predicted[15] = 1.0
     demo_ground_truth = TrajectorySeries(demo_time, demo_longitude, demo_latitude, demo_labels)
-    demo_prediction = TrajectorySeries(
-        demo_time, demo_longitude.copy(), demo_latitude.copy(), demo_predicted
-    )
+    demo_prediction = TrajectorySeries(demo_time, demo_longitude.copy(), demo_latitude.copy(), demo_predicted)
 
     plot_track_maps(
         demo_prediction,

@@ -18,6 +18,7 @@ class Area:
         bbox (tuple[float, float, float, float]): Ограничивающий прямоугольник полигона в виде
             кортежа (minx, miny, maxx, maxy).
     """
+
     area_id: int
     shapely_polygon: Polygon
     tags: Dict[str, Any]

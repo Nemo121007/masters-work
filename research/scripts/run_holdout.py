@@ -155,25 +155,23 @@ def kalman_job(regime: str, vessel: str, stands: str) -> list[dict[str, object]]
     def change_of(series: Track) -> np.ndarray:
         return baselines.kalman_change_points(series, params["sigma_acc"], params["sigma_meas"], params["tau"])
 
-    train_changes = [(change_of(series), series.truth) for series in trains]
+    train_changes = [(change_of(series), series.truth, series.time_s) for series in trains]
     points = max(
         BOUNDED_DELAY_GRID,
-        key=lambda d: sum(mcc_of(baselines.short_interval_mask(change, d), truth) for change, truth in train_changes),
+        key=lambda d: sum(
+            mcc_of(baselines.bounded_interval_mask(times, change, d)[0], truth)
+            for change, truth, times in train_changes
+        ),
     )
     change = change_of(track)
-    ids = baselines.interval_ids(change)
-    starts = np.flatnonzero(np.r_[True, np.diff(ids) != 0])
-    confirm = np.minimum(starts[ids] + points - 1, len(track) - 1)
-    decided = np.maximum(
-        np.minimum(baselines.interval_decided_at(track.time_s, change), track.time_s[confirm]), track.time_s
-    )
+    bounded, decided = baselines.bounded_interval_mask(track.time_s, change, points)
     rows += rows_for(
         "Фильтр Калмана с интервалами, ограниченная задержка",
         "обнаружение смены режима",
         regime,
         stands,
         track,
-        baselines.short_interval_mask(change, points),
+        bounded,
         None,
         decided,
         f"D = {points}; {note}",
@@ -258,7 +256,7 @@ def forest_job(vessel: str, stands: str) -> list[dict[str, object]]:
     rng = np.random.default_rng(SEED)
     samples = []
     for name in UNLABELED_SETS:
-        frame = build_features(load_track(name, max_rows=300_000), lookahead=True, sensors=False)
+        frame = build_features(load_track(name).subset(slice(0, 300_000)), lookahead=True, sensors=False)
         samples.append(frame.iloc[np.sort(rng.choice(len(frame), 20_000, replace=False))])
     train = pd.concat(samples)
     scaler = RobustScaler().fit(train)

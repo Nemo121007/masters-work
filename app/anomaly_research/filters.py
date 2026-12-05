@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from typing import Optional
 
 import numpy as np
 
@@ -20,6 +21,7 @@ def kalman_scores(
     weighting: str = "plain",
     scale: float = 13.8,
     velocity_sd_cap: float = math.inf,
+    loglike: Optional[np.ndarray] = None,
 ) -> np.ndarray:
     """Квадрат нормированной инновации фильтра постоянной скорости с выбранным правилом веса измерения.
 
@@ -37,6 +39,8 @@ def kalman_scores(
         scale: Порог для ``gate``, $c^2$ для ``imq``, число степеней свободы $\\nu$ для ``student``.
         velocity_sd_cap: Верхняя граница стандартного отклонения скорости в прогнозе, м/с: ограничивает рост
             неопределённости положения конусом достижимости.
+        loglike: Массив длины ряда, в который записывается логарифм плотности инновации точки
+            (правдоподобие точки при прогнозе фильтра); ``None`` — не считать.
 
     Returns:
         Оценки аномальности (N,), NaN — точка без оценки.
@@ -88,6 +92,8 @@ def kalman_scores(
         inn_x, inn_y = xs[index] - pos_x, ys[index] - pos_y
         nis = (inn_x * inn_x + inn_y * inn_y) / (p11 + meas_var)
         scores[index] = nis
+        if loglike is not None:
+            loglike[index] = -math.log(2.0 * math.pi * (p11 + meas_var)) - 0.5 * nis
         if weighting == "plain":
             noise = meas_var
         elif weighting == "gate":
@@ -396,6 +402,8 @@ def dual_kalman_detector(
     switch_travel_m: float = 200.0,
     reacquire_travel_m: float = 0.0,
     lost_after_s: float = 60.0,
+    water: Optional[np.ndarray] = None,
+    candidate_water_share: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Два фильтра Калмана: доверенный и кандидатный с подтверждением повторного захвата.
 
@@ -426,6 +434,9 @@ def dual_kalman_detector(
             если доверенная точка старше ``lost_after_s``; 0 — без требования. Неподвижный участок после
             эпизода аномалии тогда остаётся аномалией, пока судно не пойдёт.
         lost_after_s: Возраст доверенной точки, с которого действует ``reacquire_travel_m``, с.
+        water: Признак «в воде» по точкам; ``None`` — признак не используется.
+        candidate_water_share: Наименьшая доля точек кандидата в воде для повторного захвата и смены
+            доверенного состояния (вода на уровне кандидата, а не точки); 0 — без требования.
 
     Returns:
         Маска точек, отнесённых к аномалии, и моменты решения по точкам, с.
@@ -438,6 +449,8 @@ def dual_kalman_detector(
     candidate = _ConstantVelocityFilter(*arguments)
     candidate_start = 0
     anchor = None
+    use_water = water is not None and candidate_water_share > 0.0
+    water_before = np.concatenate(([0], np.cumsum(water))).tolist() if use_water else []
     for index, moment in enumerate(times):
         x_m, y_m = xs[index], ys[index]
         if anchor is None:
@@ -459,6 +472,10 @@ def dual_kalman_detector(
             continue
         if candidate.points < confirm_points:
             continue
+        if use_water:
+            in_water = water_before[index + 1] - water_before[candidate_start]
+            if in_water < candidate_water_share * (index + 1 - candidate_start):
+                continue
         if anchor is not None:
             reach = speed_limit_mps * (moment - anchor[2]) + margin_m
             if (x_m - anchor[0]) ** 2 + (y_m - anchor[1]) ** 2 > reach * reach:
@@ -477,3 +494,36 @@ def dual_kalman_detector(
         trusted, candidate = candidate, _ConstantVelocityFilter(*arguments)
         anchor = (x_m, y_m, moment)
     return rejected, decided
+
+
+def shore_tolerant_water_mask(
+    track: Track, rejected: np.ndarray, slow_speed_mps: float = 1.5, radius_m: float = 300.0, lag_points: int = 6
+) -> np.ndarray:
+    """Фильтр воды с допуском у берега поверх кинематического детектора.
+
+    Точка — аномалия, если её отверг детектор или она вне воды. Исключение (допуск у берега): принятая детектором
+    точка вне воды остаётся штатной, если судно идёт медленно (скорость по смещению за ``lag_points`` точек не
+    выше ``slow_speed_mps``) и точка не дальше ``radius_m`` от последней принятой точки в воде — причал и
+    стоянка у берега лежат у границы полигона воды.
+
+    Args:
+        track: Ряд судна.
+        rejected: Маска точек, отвергнутых кинематическим детектором.
+        slow_speed_mps: Наибольшая скорость для допуска, м/с.
+        radius_m: Наибольшее удаление от последней принятой точки в воде, м.
+        lag_points: Число точек назад для оценки скорости.
+
+    Returns:
+        Маска точек, отнесённых к аномалии.
+    """
+    index = np.arange(len(track))
+    reference = np.maximum.accumulate(np.where(~rejected & track.water, index, -1))
+    has_reference = reference >= 0
+    reference = np.where(has_reference, reference, 0)
+    offset = np.hypot(track.x_m - track.x_m[reference], track.y_m - track.y_m[reference])
+    earlier = np.maximum(index - lag_points, 0)
+    elapsed = track.time_s - track.time_s[earlier]
+    travel = np.hypot(track.x_m - track.x_m[earlier], track.y_m - track.y_m[earlier])
+    slow = travel <= slow_speed_mps * np.maximum(elapsed, 1.0)
+    tolerated = ~rejected & ~track.water & has_reference & slow & (offset <= radius_m)
+    return rejected | (~track.water & ~tolerated)

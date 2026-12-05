@@ -13,7 +13,12 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from app.anomaly_research.data import DATA_DIR, EARTH_RADIUS_M, LABELED_SETS, UNLABELED_SETS  # noqa: E402  pylint: disable=wrong-import-position
+from app.anomaly_research.data import (
+    DATA_DIR,
+    EARTH_RADIUS_M,
+    LABELED_SETS,
+    UNLABELED_SETS,
+)  # noqa: E402  pylint: disable=wrong-import-position
 
 GAP_CAP_S = 600.0
 MOVING_SPEED_MPS = 1.0
