@@ -197,3 +197,43 @@ def load_track(
         status=status[keep],
         missing_before=missing_before,
     )
+
+
+DUPLICATE_RULES = ("all", "repeats", "jump")
+
+
+def duplicate_keep_mask(track: Track, rule: str = "repeats", jump_speed_mps: float = 25.0) -> np.ndarray:
+    """Маска точек, остающихся в ряду после удаления подряд идущих дублей координат.
+
+    Серия дублей — подряд идущие точки с точно совпадающими широтой и долготой. Правила: ``"all"`` — удаляется
+    вся серия; ``"repeats"`` — удаляются повторы, первая точка серии остаётся; ``"jump"`` — серия удаляется
+    целиком, только если скорость перехода от предыдущей точки ряда к первой точке серии выше
+    ``jump_speed_mps``. Решение о точке известно не позже прихода следующей точки ряда.
+
+    Args:
+        track: Ряд судна.
+        rule: Правило удаления из ``DUPLICATE_RULES``.
+        jump_speed_mps: Предел скорости входа в серию для правила ``"jump"``, м/с.
+
+    Returns:
+        Булева маска длины ряда: ``True`` — точка остаётся.
+
+    Raises:
+        ValueError: Неизвестное правило.
+    """
+    if rule not in DUPLICATE_RULES:
+        raise ValueError(f"Правило удаления дублей — одно из {DUPLICATE_RULES}.")
+    repeat = np.r_[False, (np.diff(track.lat_deg) == 0.0) & (np.diff(track.lon_deg) == 0.0)]
+    if rule == "repeats":
+        return ~repeat
+    member = repeat | np.r_[repeat[1:], False]
+    if rule == "all":
+        return ~member
+    step_m = np.r_[0.0, np.hypot(np.diff(track.x_m), np.diff(track.y_m))]
+    step_s = np.r_[1.0, np.maximum(np.diff(track.time_s), 1e-9)]
+    first = member & ~repeat
+    # Признак скачка первой точки серии распространяется на всю серию.
+    series_id = np.cumsum(first)
+    jumped = np.zeros(int(series_id.max()) + 1, dtype=bool)
+    jumped[series_id[first]] = (step_m / step_s)[first] > jump_speed_mps
+    return ~(member & jumped[series_id])

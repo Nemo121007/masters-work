@@ -211,3 +211,56 @@ def kalman_features(track: Track) -> pd.DataFrame:
     for name in ("plain", "imq"):
         frame[f"kalman_{name}_loglike"] = frame[f"kalman_{name}_loglike"].fillna(-2e4)
     return frame.fillna(MISSING_VALUE).astype(np.float32)
+
+
+INNOVATION_WINDOWS = (10, 30)
+INNOVATION_MAX_ABS = 10.0
+
+
+def innovation_statistics(track: Track, windows: tuple[int, ...] = INNOVATION_WINDOWS, **dual: object) -> pd.DataFrame:
+    """Оконные статистики нормированных невязок доверенного фильтра двойного фильтра Калмана (причинные).
+
+    По прошлому окну из ``w`` точек, включая текущую (окно из 30 точек при шаге 10 с — 300 с): средний квадрат
+    невязки (при согласованной модели — 2), статистика смещения ``n·|среднее|²`` (при независимых невязках —
+    χ² с двумя степенями свободы), автокорреляция с лагом 1 и доля точек окна с невязкой. Невязки точек,
+    отвергнутых доверенным фильтром, ограничены по модулю ``INNOVATION_MAX_ABS``.
+
+    Args:
+        track: Ряд судна.
+        windows: Длины окон, точки.
+        **dual: Параметры ``dual_kalman_detector``; по умолчанию смена доверенного состояния после 30 точек.
+
+    Returns:
+        Таблица (N, 4·len(windows)), ``np.float64``; NaN — в окне меньше трёх невязок.
+    """
+    buffer = np.full((len(track), 2), np.nan)
+    dual_kalman_detector(track, **{"switch_points": 30, **dual, "innovations": buffer})
+    z = pd.DataFrame(np.clip(buffer, -INNOVATION_MAX_ABS, INNOVATION_MAX_ABS), columns=["x", "y"])
+    square = z["x"] ** 2 + z["y"] ** 2
+    lagged = z["x"] * z["x"].shift(1) + z["y"] * z["y"].shift(1)
+    columns = {}
+    for window in windows:
+        count = square.rolling(window, min_periods=1).count()
+        enough = count >= 3
+        mean_x = z["x"].rolling(window, min_periods=1).mean()
+        mean_y = z["y"].rolling(window, min_periods=1).mean()
+        energy = square.rolling(window, min_periods=1).sum()
+        columns[f"inn_nis{window}"] = (energy / count).where(enough)
+        columns[f"inn_bias{window}"] = (count * (mean_x**2 + mean_y**2)).where(enough)
+        columns[f"inn_acf{window}"] = (lagged.rolling(window, min_periods=1).sum() / energy.where(energy > 0)).where(
+            enough
+        )
+        columns[f"inn_share{window}"] = count / window
+    return pd.DataFrame(columns)
+
+
+def innovation_features(track: Track) -> pd.DataFrame:
+    """Признаки оконных тестов невязок доверенного фильтра для моделей по признакам (пропуск — −1).
+
+    Args:
+        track: Ряд судна.
+
+    Returns:
+        Таблица ``innovation_statistics``, ``np.float32``.
+    """
+    return innovation_statistics(track).fillna(MISSING_VALUE).astype(np.float32)

@@ -350,14 +350,21 @@ def kalman_detect(
     return scores, rejected
 
 
-def kalman_change_points(track: Track, sigma_acc: float, sigma_meas: float, tau: float) -> np.ndarray:
+def kalman_change_points(
+    track: Track, sigma_acc: float, sigma_meas: float, tau: float, start_speed_limit: Optional[float] = None
+) -> np.ndarray:
     """Фильтр постоянной скорости с перезапуском в точке смены режима (оценка выше ``tau``).
+
+    Достоверный старт (``start_speed_limit`` задан): интервал начинается с пары точек, скорость между которыми
+    не выше предела и с прогнозом по которой согласована третья точка. Иначе первая точка пары выделяется
+    в отдельный интервал из одной точки (точка смены режима ставится на вторую), и старт повторяется со второй.
 
     Args:
         track: Ряд судна.
         sigma_acc: Стандартное отклонение ускорения, м/с².
         sigma_meas: Стандартное отклонение шума измерения, м.
         tau: Порог оценки аномальности.
+        start_speed_limit: Предел скорости стартовой пары, м/с; ``None`` — старт без проверки.
 
     Returns:
         Маска точек смены режима.
@@ -365,7 +372,11 @@ def kalman_change_points(track: Track, sigma_acc: float, sigma_meas: float, tau:
     xs, ys, times = track.x_m.tolist(), track.y_m.tolist(), track.time_s.tolist()
     acc_var, meas_var = sigma_acc**2, sigma_meas**2
     change = np.zeros(len(times), dtype=bool)
+    verified = start_speed_limit is not None
+    limit_sq = start_speed_limit**2 if verified else np.inf
     active = False
+    # Проверка старта: пока третья точка интервала не согласована с прогнозом, стартовая пара не подтверждена.
+    pending, second_index = False, -1
     first_index = None
     prev_time = None
     pos_x = pos_y = vel_x = vel_y = p11 = p12 = p22 = 0.0
@@ -381,8 +392,12 @@ def kalman_change_points(track: Track, sigma_acc: float, sigma_meas: float, tau:
                 dt = moment - times[first_index]
                 pos_x, pos_y = xs[index], ys[index]
                 vel_x, vel_y = (xs[index] - xs[first_index]) / dt, (ys[index] - ys[first_index]) / dt
-                p11, p12, p22 = meas_var, meas_var / dt, 2.0 * meas_var / dt**2
-                active = True
+                if vel_x * vel_x + vel_y * vel_y > limit_sq:
+                    change[index] = True
+                    first_index = index
+                else:
+                    p11, p12, p22 = meas_var, meas_var / dt, 2.0 * meas_var / dt**2
+                    active, pending, second_index = True, verified, index
             prev_time = moment
             continue
         dt = moment - prev_time
@@ -396,9 +411,24 @@ def kalman_change_points(track: Track, sigma_acc: float, sigma_meas: float, tau:
         inn_x, inn_y = xs[index] - pos_x, ys[index] - pos_y
         inn_var = p11 + meas_var
         if (inn_x * inn_x + inn_y * inn_y) / inn_var > tau:
-            change[index] = True
-            active, first_index = False, index
+            if pending:
+                # Третья точка не согласована со стартовой парой: первая точка пары — отдельный интервал,
+                # старт повторяется со второй точки и текущей.
+                change[second_index] = True
+                dt = moment - times[second_index]
+                pos_x, pos_y = xs[index], ys[index]
+                vel_x, vel_y = (xs[index] - xs[second_index]) / dt, (ys[index] - ys[second_index]) / dt
+                if vel_x * vel_x + vel_y * vel_y > limit_sq:
+                    change[index] = True
+                    active, first_index = False, index
+                else:
+                    p11, p12, p22 = meas_var, meas_var / dt, 2.0 * meas_var / dt**2
+                    second_index = index
+            else:
+                change[index] = True
+                active, first_index = False, index
         else:
+            pending = False
             gain_pos, gain_vel = p11 / inn_var, p12 / inn_var
             pos_x += gain_pos * inn_x
             vel_x += gain_vel * inn_x
@@ -657,3 +687,147 @@ def baseline_masks(
             decided,
         ),
     }
+
+
+ROBUST_ITERATIONS = 4
+ROBUST_SIGMA_START = (0.03, 3.0)
+
+
+def prepare_segments(
+    track: Track, segments: Optional[list[np.ndarray]] = None
+) -> list[tuple[np.ndarray, list, list, list]]:
+    """Отрезки ряда для оценки шумов: номера точек и списки времени и координат.
+
+    Args:
+        track: Ряд судна.
+        segments: Номера точек отрезков; ``None`` — обучающие отрезки ``move_segments``.
+
+    Returns:
+        По отрезкам длиной не меньше трёх точек — номера точек, время (с), координаты x и y (м).
+    """
+    parts = move_segments(track) if segments is None else segments
+    return [
+        (part, track.time_s[part].tolist(), track.x_m[part].tolist(), track.y_m[part].tolist())
+        for part in parts
+        if len(part) >= 3
+    ]
+
+
+def segment_innovations(
+    prepared: list[tuple[np.ndarray, list, list, list]],
+    sigma_acc: float,
+    sigma_meas: float,
+    skip: Optional[np.ndarray] = None,
+    size: int = 0,
+) -> tuple[float, int, np.ndarray, np.ndarray]:
+    """Проход фильтра постоянной скорости по отрезкам: правдоподобие и невязки точек.
+
+    Пропускаемая точка (``skip``) не входит в правдоподобие и не обновляет состояние: прогноз продолжается.
+
+    Args:
+        prepared: Отрезки ``prepare_segments``.
+        sigma_acc: Стандартное отклонение ускорения, м/с².
+        sigma_meas: Стандартное отклонение шума измерения, м.
+        skip: Маска пропускаемых точек ряда; ``None`` — пропусков нет.
+        size: Длина ряда для массивов невязок; 0 — невязки не записываются.
+
+    Returns:
+        Сумма логарифмов плотности невязок, число точек в сумме, невязки по осям (N, 2), м, и их дисперсия (N,),
+        м²; точки без прогноза — NaN.
+    """
+    acc_var, meas_var = sigma_acc**2, sigma_meas**2
+    log_two_pi = float(np.log(2.0 * np.pi))
+    log = np.log
+    total, count = 0.0, 0
+    innovation = np.full((size, 2), np.nan)
+    variance = np.full(size, np.nan)
+    for index, times, xs, ys in prepared:
+        numbers = index.tolist()
+        skipped = skip[index].tolist() if skip is not None else None
+        dt = times[1] - times[0]
+        pos_x, vel_x = xs[1], (xs[1] - xs[0]) / dt
+        pos_y, vel_y = ys[1], (ys[1] - ys[0]) / dt
+        p11, p12, p22 = meas_var, meas_var / dt, 2.0 * meas_var / dt**2
+        for k in range(2, len(times)):
+            dt = times[k] - times[k - 1]
+            pos_x += dt * vel_x
+            pos_y += dt * vel_y
+            p11, p12, p22 = (
+                p11 + 2.0 * dt * p12 + dt * dt * p22 + acc_var * dt**4 / 4.0,
+                p12 + dt * p22 + acc_var * dt**3 / 2.0,
+                p22 + acc_var * dt * dt,
+            )
+            inn_x, inn_y = xs[k] - pos_x, ys[k] - pos_y
+            inn_var = p11 + meas_var
+            if size:
+                point = numbers[k]
+                innovation[point, 0], innovation[point, 1], variance[point] = inn_x, inn_y, inn_var
+            if skipped is not None and skipped[k]:
+                continue
+            total -= log(inn_var) + log_two_pi + 0.5 * (inn_x * inn_x + inn_y * inn_y) / inn_var
+            count += 1
+            gain_pos, gain_vel = p11 / inn_var, p12 / inn_var
+            pos_x += gain_pos * inn_x
+            vel_x += gain_vel * inn_x
+            pos_y += gain_pos * inn_y
+            vel_y += gain_vel * inn_y
+            p11, p12, p22 = p11 * (1.0 - gain_pos), p12 * (1.0 - gain_pos), p22 - gain_vel * p12
+    return total, count, innovation, variance
+
+
+def fit_kalman_robust(
+    tracks: list[Track],
+    segments: Optional[list[list[np.ndarray]]] = None,
+    gate: float = KALMAN_CHI999,
+    iterations: int = ROBUST_ITERATIONS,
+) -> dict[str, object]:
+    """Устойчивая оценка σ_acc и σ_meas: правдоподобие с итеративным отбросом выбросов невязки.
+
+    На каждой итерации параметры оцениваются по максимуму правдоподобия без точек-выбросов, затем выбросы
+    переопределяются: точка с нормированным квадратом невязки выше ``gate`` при текущих параметрах (в проходе,
+    где выбросы прошлой итерации не обновляют состояние). Нулевая итерация — оценка по всем точкам. Ряды входят
+    в правдоподобие с равным весом (среднее по точкам ряда).
+
+    Args:
+        tracks: Размеченные ряды.
+        segments: По рядам — номера точек отрезков; ``None`` — обучающие отрезки ``move_segments``.
+        gate: Порог нормированного квадрата невязки для выброса; ``np.inf`` — без отброса.
+        iterations: Число итераций отброса.
+
+    Returns:
+        Словарь: ``sigma_acc`` (м/с²), ``sigma_meas`` (м), ``plain`` — оценка по всем точкам (пара), ``outliers`` —
+        по рядам маски выбросов, ``n_points`` — по рядам число точек в оценке.
+    """
+    prepared = [prepare_segments(track, None if segments is None else segments[n]) for n, track in enumerate(tracks)]
+    skips = [np.zeros(len(track), dtype=bool) for track in tracks]
+    bounds = [tuple(np.log(KALMAN_SIGMA_ACC_BOUNDS)), tuple(np.log(KALMAN_SIGMA_MEAS_BOUNDS))]
+
+    def negative(log_sigma: np.ndarray) -> float:
+        value = 0.0
+        for part, skip in zip(prepared, skips):
+            total, count, _, _ = segment_innovations(part, *np.exp(log_sigma), skip)
+            value -= total / max(count, 1)
+        return value
+
+    start = np.log(ROBUST_SIGMA_START)
+    plain = None
+    rounds = iterations + 1 if np.isfinite(gate) else 1
+    for _ in range(rounds):
+        result = minimize(negative, start, method="L-BFGS-B", bounds=bounds)
+        start = result.x
+        sigma_acc, sigma_meas = (float(value) for value in np.exp(result.x))
+        if plain is None:
+            plain = (sigma_acc, sigma_meas)
+        if not np.isfinite(gate):
+            break
+        changed = 0
+        for n, (track, part) in enumerate(zip(tracks, prepared)):
+            _, _, innovation, variance = segment_innovations(part, sigma_acc, sigma_meas, skips[n], len(track))
+            nis = np.sum(innovation**2, axis=1) / variance
+            outliers = np.nan_to_num(nis, nan=0.0) > gate
+            changed += int(np.count_nonzero(outliers != skips[n]))
+            skips[n] = outliers
+        if changed == 0:
+            break
+    counts = [segment_innovations(part, sigma_acc, sigma_meas, skip)[1] for part, skip in zip(prepared, skips)]
+    return {"sigma_acc": sigma_acc, "sigma_meas": sigma_meas, "plain": plain, "outliers": skips, "n_points": counts}

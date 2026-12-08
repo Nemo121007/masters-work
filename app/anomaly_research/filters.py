@@ -331,6 +331,9 @@ class _ConstantVelocityFilter:
 
     def __init__(self, acc_var: float, meas_var: float, velocity_var_cap: float) -> None:
         self.acc_var, self.meas_var, self.velocity_var_cap = acc_var, meas_var, velocity_var_cap
+        self.init_speed_max = INIT_SPEED_MAX_MPS
+        # Нормированная невязка последней точки, прошедшей прогноз (NaN — прогноза не было).
+        self.z_x = self.z_y = math.nan
         self.points = 0
         self.time = self.pos_x = self.pos_y = self.vel_x = self.vel_y = 0.0
         self.p11 = self.p12 = self.p22 = 0.0
@@ -342,7 +345,7 @@ class _ConstantVelocityFilter:
     def step(self, moment: float, x_m: float, y_m: float, tau: float) -> bool:
         """Обрабатывает точку: возвращает ``True``, если точка согласована с фильтром и принята.
 
-        Вторая точка задаёт скорость (при скорости выше ``INIT_SPEED_MAX_MPS`` — отказ). Отвергнутая точка
+        Вторая точка задаёт скорость (при скорости выше ``init_speed_max`` — отказ). Отвергнутая точка
         состояние не меняет: прогноз продолжается.
         """
         dt = moment - self.time
@@ -350,7 +353,7 @@ class _ConstantVelocityFilter:
             return True
         if self.points == 1:
             vel_x, vel_y = (x_m - self.pos_x) / dt, (y_m - self.pos_y) / dt
-            if vel_x * vel_x + vel_y * vel_y > INIT_SPEED_MAX_MPS**2:
+            if vel_x * vel_x + vel_y * vel_y > self.init_speed_max**2:
                 return False
             self.vel_x, self.vel_y, self.pos_x, self.pos_y, self.time, self.points = vel_x, vel_y, x_m, y_m, moment, 2
             self.p11, self.p12, self.p22 = self.meas_var, self.meas_var / dt, 2.0 * self.meas_var / dt**2
@@ -367,6 +370,8 @@ class _ConstantVelocityFilter:
         self.time = moment
         inn_x, inn_y = x_m - self.pos_x, y_m - self.pos_y
         inn_var = self.p11 + self.meas_var
+        scale = math.sqrt(inn_var)
+        self.z_x, self.z_y = inn_x / scale, inn_y / scale
         if (inn_x * inn_x + inn_y * inn_y) / inn_var > tau:
             return False
         gain_pos, gain_vel = self.p11 / inn_var, self.p12 / inn_var
@@ -404,6 +409,8 @@ def dual_kalman_detector(
     lost_after_s: float = 60.0,
     water: Optional[np.ndarray] = None,
     candidate_water_share: float = 0.0,
+    start_speed_limit_mps: Optional[float] = None,
+    innovations: Optional[np.ndarray] = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Два фильтра Калмана: доверенный и кандидатный с подтверждением повторного захвата.
 
@@ -437,16 +444,28 @@ def dual_kalman_detector(
         water: Признак «в воде» по точкам; ``None`` — признак не используется.
         candidate_water_share: Наименьшая доля точек кандидата в воде для повторного захвата и смены
             доверенного состояния (вода на уровне кандидата, а не точки); 0 — без требования.
+        start_speed_limit_mps: Достоверный старт кандидата: скорость по двум стартовым точкам не выше этого
+            предела, м/с, и третья точка согласована с прогнозом; иначе первая стартовая точка отбрасывается,
+            и старт повторяется со второй. ``None`` — прежнее правило (предел ``INIT_SPEED_MAX_MPS``, при
+            отказе третьей точки кандидат начинается с неё).
+        innovations: Массив (N, 2) для записи нормированных невязок доверенного фильтра (невязка, делённая на
+            корень из её дисперсии, по осям); точки, не прошедшие прогноз доверенного фильтра, — NaN.
+            ``None`` — невязки не записываются.
 
     Returns:
         Маска точек, отнесённых к аномалии, и моменты решения по точкам, с.
     """
     xs, ys, times = track.x_m.tolist(), track.y_m.tolist(), track.time_s.tolist()
     arguments = (sigma_acc**2, sigma_meas**2, velocity_sd_cap**2)
+    if innovations is not None:
+        innovations[:] = np.nan
     rejected = np.zeros(len(times), dtype=bool)
     decided = track.time_s.copy()
     trusted = _ConstantVelocityFilter(*arguments)
     candidate = _ConstantVelocityFilter(*arguments)
+    verified_start = start_speed_limit_mps is not None
+    if verified_start:
+        candidate.init_speed_max = start_speed_limit_mps
     candidate_start = 0
     anchor = None
     use_water = water is not None and candidate_water_share > 0.0
@@ -461,12 +480,26 @@ def dual_kalman_detector(
             accepted = False
         else:
             accepted = trusted.step(moment, x_m, y_m, tau)
+            if innovations is not None and trusted.points > 2:
+                innovations[index, 0], innovations[index, 1] = trusted.z_x, trusted.z_y
         if accepted:
             anchor = (x_m, y_m, moment)
             candidate.points = 0
             continue
         rejected[index] = True
-        if candidate.points == 0 or not candidate.step(moment, x_m, y_m, tau):
+        if candidate.points == 0:
+            candidate.start(moment, x_m, y_m)
+            candidate_start = index
+            continue
+        retry_from = index - 1 if verified_start and candidate.points == 2 else -1
+        if not candidate.step(moment, x_m, y_m, tau):
+            if retry_from > candidate_start:
+                # Третья точка не согласована со стартовой парой: первая точка пары отбрасывается, старт
+                # повторяется со второй точки и текущей.
+                candidate.start(times[retry_from], xs[retry_from], ys[retry_from])
+                candidate_start = retry_from
+                if candidate.step(moment, x_m, y_m, tau):
+                    continue
             candidate.start(moment, x_m, y_m)
             candidate_start = index
             continue
@@ -492,6 +525,7 @@ def dual_kalman_detector(
         rejected[first : index + 1] = False
         decided[first : index + 1] = moment
         trusted, candidate = candidate, _ConstantVelocityFilter(*arguments)
+        candidate.init_speed_max = trusted.init_speed_max
         anchor = (x_m, y_m, moment)
     return rejected, decided
 
