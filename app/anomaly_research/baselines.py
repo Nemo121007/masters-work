@@ -73,7 +73,7 @@ def sat_water_removed(track: Track) -> np.ndarray:
     return ~(track.sat >= MIN_SATELLITES) | ~track.water
 
 
-def median_filter_mask(track: Track) -> np.ndarray:
+def median_filter_mask(track: Track, max_speed_mps: float = MEDIAN_MAX_SPEED_MPS) -> np.ndarray:
     """Медианный фильтр ИС: точки, отвергнутые фильтром скорости от последней принятой точки.
 
     Отвергнутая точка получает координаты предыдущей; шаг не меньше суток принимается без проверки. Медианное
@@ -81,6 +81,7 @@ def median_filter_mask(track: Track) -> np.ndarray:
 
     Args:
         track: Ряд судна (без фильтров спутников и воды).
+        max_speed_mps: Предел скорости от последней принятой точки, м/с.
 
     Returns:
         Маска точек, отнесённых к аномалии.
@@ -104,7 +105,7 @@ def median_filter_mask(track: Track) -> np.ndarray:
             sin((lat_rad[k] - prev_lat) / 2.0) ** 2 + prev_cos * cos_lat[k] * sin((lon_rad[k] - prev_lon) / 2.0) ** 2
         )
         distance_m = 2.0 * MEDIAN_EARTH_RADIUS_M * asin(sqrt(min(max(chord, 0.0), 1.0)))
-        if distance_m / (dt_s + held_s) > MEDIAN_MAX_SPEED_MPS and dt_s < MEDIAN_MAX_GAP_S:
+        if distance_m / (dt_s + held_s) > max_speed_mps and dt_s < MEDIAN_MAX_GAP_S:
             rejected[k] = True
             held_s += dt_s
         else:
