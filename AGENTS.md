@@ -236,7 +236,7 @@
   согласования каждой ячейки. Источник кода и методики для отчётного блокнота — `notebooks/example_model.ipynb`.
 - Правила оформления блокнотов — `notebooks/AGENTS.md`.
 - Два варианта блокнотов: `example_model.ipynb`, `train_size.ipynb` — реальные данные (`data/2.csv`);
-  `example_model_anon.ipynb`, `train_size_anon.ipynb` — анонимизированные (`data/2_clean.csv`, время
+  `example_model_anon.ipynb`, `train_size_anon.ipynb` — анонимизированные (`data/2_anom.csv`, время
   в секундах от первой записи). Код моделей совпадает: правка модели вносится в оба варианта, различия —
   только путь к данным, чтение времени и описание варианта в первой ячейке.
 

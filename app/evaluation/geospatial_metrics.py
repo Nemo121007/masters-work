@@ -19,14 +19,37 @@ def _path_length_xy(x_m: np.ndarray, y_m: np.ndarray) -> float:
     return float(np.sum(np.hypot(np.diff(x_m), np.diff(y_m))))
 
 
-def _filled_to_local_xy(
-    lat: np.ndarray,
-    lon: np.ndarray,
-    origin_lat: float,
-    origin_lon: float,
-) -> Tuple[np.ndarray, np.ndarray]:
-    converter = LocalEnuConverter(origin_lat, origin_lon)
-    return converter.to_local_xy(lat, lon)
+def _fill_enu_by_time(
+    time_s: np.ndarray,
+    x_m: np.ndarray,
+    y_m: np.ndarray,
+    is_anomaly: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Заполняет координаты ENU: точки ``is_anomaly`` — линейной интерполяцией по времени.
+
+    Заменяются только точки между первой и последней точкой штатного хода; снаружи сохраняются
+    исходные координаты. Время должно быть неубывающим.
+
+    Args:
+        time_s: Время точек, с.
+        x_m: Координата ENU на восток, м.
+        y_m: Координата ENU на север, м.
+        is_anomaly: Маска заменяемых точек; длина как у ``time_s``.
+
+    Returns:
+        Заполненные массивы x и y, м.
+    """
+    anomaly = np.asarray(is_anomaly, dtype=bool)
+    x_out = np.asarray(x_m, dtype=np.float64).copy()
+    y_out = np.asarray(y_m, dtype=np.float64).copy()
+    move = ~anomaly
+    if np.count_nonzero(move) < 2:
+        return x_out, y_out
+    move_time = time_s[move]
+    inside = anomaly & (time_s >= move_time[0]) & (time_s <= move_time[-1])
+    x_out[inside] = np.interp(time_s[inside], move_time, x_out[move])
+    y_out[inside] = np.interp(time_s[inside], move_time, y_out[move])
+    return x_out, y_out
 
 
 class GeospatialMetrics:
@@ -54,30 +77,31 @@ class GeospatialMetrics:
         }
 
     @staticmethod
-    def filled_trajectories(
+    def filled_enus_m(
         prediction: TrajectorySeries, ground_truth: TrajectorySeries
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        """
-        Координаты ground truth и prediction после заполнения аномалий.
+        """Координаты ENU заполненных эталонной и предсказанной траекторий, м.
 
-        В prediction точки без оценки заполняются так же, как отвергнутые.
+        Аномальные точки эталона и отвергнутые или неоценённые точки предсказания заполняются линейной
+        интерполяцией по времени между соседними точками штатного хода в плоскости ENU с началом координат
+        в первой точке эталона.
 
         Args:
             prediction: траектория с предсказаниями модели.
             ground_truth: эталонная траектория.
 
         Returns:
-            Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: координаты (lat, lon) для ground truth и prediction.
+            Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: x и y эталона и предсказания, м.
         """
         ground_truth.assert_same_index(prediction)
         time_s = ground_truth.time_seconds
-        gt_lat_f, gt_lon_f = GeospatialMetrics._fill_anomaly_coordinates(
-            time_s, ground_truth.lat, ground_truth.lon, ground_truth.anomaly_mask
-        )
-        pred_lat_f, pred_lon_f = GeospatialMetrics._fill_anomaly_coordinates(
-            time_s, prediction.lat, prediction.lon, prediction.anomaly_mask | prediction.unscored_mask
-        )
-        return gt_lat_f, gt_lon_f, pred_lat_f, pred_lon_f
+        converter = LocalEnuConverter(float(ground_truth.lat[0]), float(ground_truth.lon[0]))
+        gt_x, gt_y = converter.to_local_xy(ground_truth.lat, ground_truth.lon)
+        pred_x, pred_y = converter.to_local_xy(prediction.lat, prediction.lon)
+        gt_x, gt_y = _fill_enu_by_time(time_s, gt_x, gt_y, ground_truth.anomaly_mask)
+        pred_mask = prediction.anomaly_mask | prediction.unscored_mask
+        pred_x, pred_y = _fill_enu_by_time(time_s, pred_x, pred_y, pred_mask)
+        return gt_x, gt_y, pred_x, pred_y
 
     @staticmethod
     def pointwise_deviations_m(prediction: TrajectorySeries, ground_truth: TrajectorySeries) -> np.ndarray:
@@ -90,24 +114,16 @@ class GeospatialMetrics:
         Returns:
             np.ndarray: массив геодезических расстояний между точками.
         """
-        gt_lat, gt_lon, pred_lat, pred_lon = GeospatialMetrics.filled_trajectories(prediction, ground_truth)
-        origin_lat = float(gt_lat[0])
-        origin_lon = float(gt_lon[0])
-        gt_x, gt_y = _filled_to_local_xy(gt_lat, gt_lon, origin_lat, origin_lon)
-        pred_x, pred_y = _filled_to_local_xy(pred_lat, pred_lon, origin_lat, origin_lon)
+        gt_x, gt_y, pred_x, pred_y = GeospatialMetrics.filled_enus_m(prediction, ground_truth)
         return np.hypot(pred_x - gt_x, pred_y - gt_y)
 
     @staticmethod
     def rmse_m(deviations: np.ndarray) -> float:
-        """RMSE по точкам с ненулевым отклонением.
-
-        В сумму и знаменатель входят только $d_i > 0$ (точки с $d_i = 0$ не
-        занижают ошибку). Если таких точек нет, метрика не определена (`nan`).
-        """
-        nonzero = deviations[deviations > 0.0]
-        if nonzero.size == 0:
+        """RMSE по всем точкам выборки, м; NaN для пустой выборки."""
+        values = np.asarray(deviations, dtype=np.float64)
+        if values.size == 0:
             return float("nan")
-        return float(np.sqrt(np.mean(np.square(nonzero))))
+        return float(np.sqrt(np.mean(np.square(values))))
 
     @staticmethod
     def distance_loss(prediction: TrajectorySeries, ground_truth: TrajectorySeries) -> float:
@@ -120,11 +136,7 @@ class GeospatialMetrics:
         Returns:
             float: значение distance loss.
         """
-        gt_lat, gt_lon, pred_lat, pred_lon = GeospatialMetrics.filled_trajectories(prediction, ground_truth)
-        origin_lat = float(gt_lat[0])
-        origin_lon = float(gt_lon[0])
-        gt_x, gt_y = _filled_to_local_xy(gt_lat, gt_lon, origin_lat, origin_lon)
-        pred_x, pred_y = _filled_to_local_xy(pred_lat, pred_lon, origin_lat, origin_lon)
+        gt_x, gt_y, pred_x, pred_y = GeospatialMetrics.filled_enus_m(prediction, ground_truth)
         length_truth = _path_length_xy(gt_x, gt_y)
         length_prediction = _path_length_xy(pred_x, pred_y)
         loss = abs(length_prediction - length_truth)
@@ -141,12 +153,9 @@ class GeospatialMetrics:
             float: длина заполненной эталонной траектории.
         """
         time_s = ground_truth.time_seconds
-        lat_f, lon_f = GeospatialMetrics._fill_anomaly_coordinates(
-            time_s, ground_truth.lat, ground_truth.lon, ground_truth.anomaly_mask
-        )
-        origin_lat = float(lat_f[0])
-        origin_lon = float(lon_f[0])
-        x_m, y_m = _filled_to_local_xy(lat_f, lon_f, origin_lat, origin_lon)
+        converter = LocalEnuConverter(float(ground_truth.lat[0]), float(ground_truth.lon[0]))
+        x_m, y_m = converter.to_local_xy(ground_truth.lat, ground_truth.lon)
+        x_m, y_m = _fill_enu_by_time(time_s, x_m, y_m, ground_truth.anomaly_mask)
         return _path_length_xy(x_m, y_m)
 
     @staticmethod
@@ -160,60 +169,10 @@ class GeospatialMetrics:
             float: длина заполненной траектории prediction.
         """
         time_s = prediction.time_seconds
-        lat_f, lon_f = GeospatialMetrics._fill_anomaly_coordinates(
-            time_s, prediction.lat, prediction.lon, prediction.anomaly_mask | prediction.unscored_mask
-        )
-        origin_lat = float(lat_f[0])
-        origin_lon = float(lon_f[0])
-        x_m, y_m = _filled_to_local_xy(lat_f, lon_f, origin_lat, origin_lon)
+        converter = LocalEnuConverter(float(prediction.lat[0]), float(prediction.lon[0]))
+        x_m, y_m = converter.to_local_xy(prediction.lat, prediction.lon)
+        x_m, y_m = _fill_enu_by_time(time_s, x_m, y_m, prediction.anomaly_mask | prediction.unscored_mask)
         return _path_length_xy(x_m, y_m)
-
-    @staticmethod
-    def _fill_anomaly_coordinates(
-        time_s: np.ndarray,
-        lat: np.ndarray,
-        lon: np.ndarray,
-        is_anomaly: np.ndarray,
-    ) -> tuple[np.ndarray, np.ndarray]:
-        """Строит траекторию с интерполяцией по времени в точках аномалии между штатными соседями.
-
-        В штатных точках координаты сохраняются. Аномалия без штатного соседа с одной из сторон или с
-        неположительным интервалом времени между соседями сохраняет исходные координаты. Долгота
-        интерполируется по кратчайшей дуге через антимеридиан.
-
-        Args:
-            time_s: Время точек, с.
-            lat: Широты, градусы.
-            lon: Долготы, градусы.
-            is_anomaly: Маска аномалий той же длины, что ``lat`` и ``lon``.
-
-        Returns:
-            Заполненные массивы широт и долгот.
-        """
-        time_s = np.asarray(time_s, dtype=np.float64)
-        lat_out = np.asarray(lat, dtype=np.float64).copy()
-        lon_out = np.asarray(lon, dtype=np.float64).copy()
-        anomaly = np.asarray(is_anomaly, dtype=bool)
-        count = lat_out.size
-        positions = np.arange(count)
-
-        # Для каждой точки — индекс ближайшей штатной слева и справа (-1 и count, если такой нет).
-        left = np.maximum.accumulate(np.where(anomaly, -1, positions))
-        right = np.minimum.accumulate(np.where(anomaly, count, positions)[::-1])[::-1]
-        target = np.flatnonzero(anomaly & (left >= 0) & (right < count))
-        j = left[target]
-        k = right[target]
-        dt = time_s[k] - time_s[j]
-        # ~(dt <= 0) вместо dt > 0: NaN-интервал обрабатывается так же, как в поточечной версии.
-        keep = ~(dt <= 0.0)
-        target, j, k, dt = target[keep], j[keep], k[keep], dt[keep]
-
-        alpha = (time_s[target] - time_s[j]) / dt
-        lat_out[target] = lat_out[j] + alpha * (lat_out[k] - lat_out[j])
-        lon_left = lon_out[j]
-        delta_lon = (lon_out[k] - lon_left + 180.0) % 360.0 - 180.0
-        lon_out[target] = (lon_left + alpha * delta_lon + 180.0) % 360.0 - 180.0
-        return lat_out, lon_out
 
 
 if __name__ == "__main__":

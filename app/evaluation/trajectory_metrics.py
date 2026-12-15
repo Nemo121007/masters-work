@@ -33,6 +33,7 @@ class TrajectoryMetrics:
         metrics.update(ClassificationMetrics.compute(prediction, ground_truth))
         metrics.update(ClassificationMetrics.coverage(prediction, ground_truth))
         metrics.update(TemporalMetrics.compute(prediction, ground_truth))
+        metrics.update(TemporalMetrics.temporal_proximity(prediction, ground_truth))
         metrics.update(GeospatialMetrics.compute(prediction, ground_truth))
         return metrics
 
@@ -47,6 +48,9 @@ if __name__ == "__main__":
         ("recall", "Recall"),
         ("f1", "F1"),
         ("mcc", "MCC"),
+        ("proximity_precision", "Временная близость: точность"),
+        ("proximity_recall", "Временная близость: полнота"),
+        ("proximity_f1", "Временная близость: F1"),
         ("delay_mean", "Delay mean, с"),
         ("delay_median", "Delay median, с"),
         ("delay_p95", "Delay p95, с"),
@@ -62,7 +66,12 @@ if __name__ == "__main__":
     def _format_metric_value(key: str, value: float) -> str:
         if not math.isfinite(value):
             return "—"
-        if key in {"precision", "recall", "f1", "mcc"} or key.startswith("delay_") or key.endswith("_share"):
+        if (
+            key in {"precision", "recall", "f1", "mcc"}
+            or key.startswith("delay_")
+            or key.startswith("proximity_")
+            or key.endswith("_share")
+        ):
             return f"{value:.4f}"
         return f"{value:.2f}"
 
