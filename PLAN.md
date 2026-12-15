@@ -110,10 +110,10 @@
 
 | ID | Статус | Задача |
 | --- | --- | --- |
-| N-01 | TODO | Полный прогон `notebooks/example_model.ipynb` на реальных данных. *(за пользователем)* |
-| N-02 | TODO | Обновить таблицы, выводы и markdown `example_model.ipynb` после прогона. |
+| N-01 | DONE | Решение пользователя 2026-12-15: полный прогон `notebooks/example_model.ipynb` не требуется. |
+| N-02 | DONE | Решение пользователя 2026-12-15: обновление таблиц, выводов и markdown после прогона не требуется. |
 | N-03 | DONE | `example_model_anon`, `train_size_anon` совпадают с основными блокнотами по коду, кроме пути к `2_anom.csv`, чтения времени в секундах и описания варианта. |
-| N-04 | IN_PROGRESS | После чистки моделей 2026-12-15 остались verify_forecast, verify_kalman, verify_gp, verify_mpct, verify_isolation_forest, verify_ocsvm, verify_rpca; перед чисткой быстрые проверки (кроме verify_hmm на `test.csv`) проходили. |
+| N-04 | DONE | После чистки моделей 2026-12-15 проверены все оставшиеся verify-скрипты: verify_forecast (18 OK), verify_kalman (9), verify_gp (9), verify_mpct (9), verify_isolation_forest (10), verify_ocsvm (11), verify_rpca (12); FAIL нет. |
 | N-06 | TODO | Проверить неразмеченные файлы в `filter_comparison.ipynb`: две панели, отсутствие эталонных метрик, срезы. |
 | N-07 | TODO | Проверить новые срезы `intervals/` и `slice_path` в `disputed_intervals.csv`. |
 
