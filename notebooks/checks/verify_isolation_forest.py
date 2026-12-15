@@ -9,9 +9,6 @@ shell = _make_shell(PROJECT_ROOT)
 with contextlib.redirect_stdout(io.StringIO()):
     for cid in ids:
         assert shell.run_cell("".join(cells[cid]["source"])).success, cid
-    # Функции признаков DBSCAN без эксперимента DBSCAN.
-    src = "".join(cells["dbscan-code-cell"]["source"])
-    assert shell.run_cell(src[: src.index("dbscan_scenarios = (")]).success
 # Облегчённый режим: проверка правильности, а не качества — меньше данных test.csv и кандидатов порога.
 assert shell.run_cell(r"""
 _threshold_candidates_full = threshold_candidates

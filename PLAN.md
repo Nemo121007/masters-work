@@ -69,17 +69,10 @@
 | R-01 | TODO | Раздел AR(2). |
 | R-02 | TODO | Раздел ARIMA(2,1,1). |
 | R-04 | TODO | Раздел «Гауссовский процесс». |
-| R-05 | TODO | Раздел GP-EKF. |
-| R-06 | TODO | Раздел HMM. |
-| R-07 | TODO | Раздел «Фильтр Хэмпела». |
-| R-08 | TODO | Раздел DBSCAN. |
-| R-09 | TODO | Раздел LOF. |
 | R-10 | TODO | Раздел Isolation Forest. |
 | R-11 | TODO | Раздел One-Class SVM. |
 | R-12 | TODO | Раздел Robust PCA. |
-| R-13 | TODO | Раздел LSTM-автоэнкодер. |
-| R-14 | TODO | Раздел TCN. |
-| R-15 | TODO | Раздел DONUT. |
+| R-33 | TODO | Раздел MPCT. |
 | R-17 | TODO | Итоговые таблицы test по всем моделям. |
 | R-18 | TODO | Выводы по результатам. |
 | R-19 | TODO | Список литературы и ссылки на статьи. |
@@ -120,7 +113,7 @@
 | N-01 | TODO | Полный прогон `notebooks/example_model.ipynb` на реальных данных. *(за пользователем)* |
 | N-02 | TODO | Обновить таблицы, выводы и markdown `example_model.ipynb` после прогона. |
 | N-03 | DONE | `example_model_anon`, `train_size_anon` совпадают с основными блокнотами по коду, кроме пути к `2_anom.csv`, чтения времени в секундах и описания варианта. |
-| N-04 | TODO | Прогонять `notebooks/checks/verify_*.py` после правок моделей. |
+| N-04 | IN_PROGRESS | После чистки моделей 2026-12-15 остались verify_forecast, verify_kalman, verify_gp, verify_mpct, verify_isolation_forest, verify_ocsvm, verify_rpca; перед чисткой быстрые проверки (кроме verify_hmm на `test.csv`) проходили. |
 | N-06 | TODO | Проверить неразмеченные файлы в `filter_comparison.ipynb`: две панели, отсутствие эталонных метрик, срезы. |
 | N-07 | TODO | Проверить новые срезы `intervals/` и `slice_path` в `disputed_intervals.csv`. |
 
@@ -147,7 +140,7 @@
 | --- | --- | --- |
 | R-16 | DONE | STGVAD остался только записью об исключении в `notebooks/example_model.ipynb`; в отчёте и `docs/notes/methods.md` его нет. |
 | R-21 | DONE | Убрать черновые пометки и `\todo`; проверить этап 1 `rewrite_plan.md`. *(в `report.tex` пометок и `\todo` нет; этап 1 отмечен)* |
-| R-23 | TODO | Пересобрать `report/report.pdf` после текста. |
+| R-23 | DONE | `report/report.pdf` пересобран локально; `latexmk` exit 0, 13 страниц. |
 
 ### M — методика и код
 
@@ -188,6 +181,7 @@
 - [x] `report/report.tex` — написаны разделы «Фильтр Калмана (постоянная скорость)» и «Фильтр Калмана с интервалами».
 - [x] R-24 снята как устаревшая: решение 2026-10-31 и `report/manuals/notation.md` закрепляют $x_i$, $y_i$; замены на $o_i$, $n_i$ не будет.
 - [x] R-03, R-25–R-29 сняты как устаревшие: модели «линейная регрессия» нет, перечисленных обозначений и терминов в текущем `report/report.tex` нет.
+- [x] Набор моделей сокращён (2026-12-15): из `example_model` убраны GP-EKF, HMM, Хэмпел, DBSCAN, LOF, LSTM-автоэнкодер, TCN, DONUT; оставлены MPCT, AR(2), ARIMA(2,1,1), Калман CV, Gaussian process, Isolation Forest, One-Class SVM, Robust PCA. Сняты задачи R-05–R-09, R-13–R-15; добавлена R-33 (раздел MPCT).
 - [x] H-02, H-03, H-04: перечисленные файлы отсутствуют, артефакты `filter_comparison_results` не отслеживаются, дерево закоммичено (4e9f70f).
 - [x] Анонимизированные блокноты `example_model_anon.ipynb`, `train_size_anon.ipynb` переведены на `data/2_anom.csv`.
 - [x] `filter_comparison.ipynb` — вертикальные P3-карты, приглушённая цветная подложка OSM, FN-лента, минимум 3 точки на интервал, срезы в `intervals/`, поддержка CSV без `status`, устойчивый разбор времени.

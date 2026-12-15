@@ -1,6 +1,6 @@
 # Блокноты: оформление и workflow
 
-Эталон — `notebooks/example_model.ipynb` (16 детекторов; STGVAD исключён). Новые детекторы
+Эталон — `notebooks/example_model.ipynb` (8 детекторов: MPCT, AR(2), ARIMA(2,1,1), фильтр Калмана, Gaussian process, Isolation Forest, One-Class SVM, Robust PCA; остальные исключены). Новые детекторы
 повторяют структуру блока ARIMA, меняя только обучение и score.
 При расхождениях ориентир — `example_model.ipynb`; отчётные файлы — `report/report.tex` и `report/example_model.ipynb` (`AGENTS.md`, «Канон»).
 
