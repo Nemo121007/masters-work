@@ -1,0 +1,104 @@
+
+\documentclass[12pt,a4paper]{article}
+
+% Кодировка и русский язык
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[russian]{babel}
+
+% Шрифты и параметры страницы; гарнитура как в report.tex
+\usepackage{lmodern}
+\DeclareFontFamily{T2A}{lmr}{}
+\DeclareFontShape{T2A}{lmr}{m}{n}{<->ssub*cmr/m/n}{}
+\DeclareFontShape{T2A}{lmr}{bx}{n}{<->ssub*cmr/bx/n}{}
+\DeclareFontShape{T2A}{lmr}{b}{n}{<->ssub*cmr/bx/n}{}
+\DeclareFontShape{T2A}{lmr}{m}{it}{<->ssub*cmr/m/it}{}
+\DeclareFontShape{T2A}{lmr}{m}{sl}{<->ssub*cmr/m/sl}{}
+\usepackage{geometry}
+\geometry{
+	left=30mm,
+	right=15mm,
+	top=20mm,
+	bottom=20mm
+}
+
+% Межстрочный интервал и абзацы
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{indentfirst}
+
+% Дополнительные настройки
+% Растяжение шрифта недоступно для растровых T2A-шрифтов; выступы знаков работают
+\usepackage[expansion=false]{microtype}
+
+\pagestyle{empty}
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+\setlength{\emergencystretch}{4em}
+\frenchspacing
+
+\begin{document}
+
+	% При необходимости разместить на официальном бланке организации
+	\begin{flushright}
+		\begin{minipage}{0.62\textwidth}
+			\raggedright
+			{\bfseries ООО НПО «Технодар»}\par
+			185034, Республика Карелия, город Петрозаводск, пер. 6-й Гвардейский (Ключевая р-н), д. 7а\par
+			Телефон: 8 (800) 250-00-16\par
+			E-mail: info@technodar.group\par
+			ИНН 1001193491\par
+			ОГРН 1071001010893\par
+		\end{minipage}
+	\end{flushright}
+
+	\vspace{10mm}
+
+	\begin{center}
+		{\bfseries\MakeUppercase{Акт внедрения}}
+
+		\vspace{2mm}
+
+		{\bfseries\MakeUppercase{результатов магистерского диссертационного исследования}}
+	\end{center}
+
+	\vspace{6mm}
+
+	{\hyphenpenalty=10000
+	\noindent
+	ООО НПО «Технодар», в лице директора Якушева А. В.,
+	настоящим подтверждает, что результаты магистерского диссертационного исследования Гашкова С.П. на тему «[Точная формулировка темы]» внедрены и используются в практической деятельности
+	организации.\par}
+
+	\vspace{3mm}
+
+	В рамках выполнения магистерского диссертационного исследования разработан программный комплекс, предназначенный для автоматизированного выявления и обработки аномалий в данных GPS-телеметрии судов и обеспечения корректной работы связанных с этим рабочих процессов
+	организации.
+
+	\vspace{3mm}
+
+	Разработанный программный комплекс интегрирован в действующие
+	технологические процессы организации.
+
+	\vspace{3mm}
+
+	Комплекс обеспечивает обработку судовой GPS-телеметрии: автоматическое
+	выявление и обработку аномальных участков движения.
+
+	\vspace{3mm}
+
+	В ходе эксплуатации подтверждены работоспособность разработанного
+	программного комплекса, его практическая применимость и соответствие
+	потребностям организации.
+
+	\vfill
+
+	\begin{flushright}
+		Директор\hspace{5mm}\underline{\hspace{35mm}}\hspace{3mm}А. В. Якушев\par
+
+		\vspace{4mm}
+
+		«\underline{\hspace{8mm}}» \underline{\hspace{25mm}} 20\underline{\hspace{8mm}} г.\par
+	\end{flushright}
+
+\end{document}
