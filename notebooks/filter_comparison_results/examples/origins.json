@@ -1,0 +1,116 @@
+{
+  "example_01": {
+    "dataset": "1",
+    "dispute_id": 1,
+    "origin_lat": 43.040661,
+    "origin_lon": 131.870544
+  },
+  "example_02": {
+    "dataset": "1",
+    "dispute_id": 2,
+    "origin_lat": 43.040661,
+    "origin_lon": 131.870544
+  },
+  "example_03": {
+    "dataset": "1",
+    "dispute_id": 4,
+    "origin_lat": 43.040661,
+    "origin_lon": 131.870544
+  },
+  "example_04": {
+    "dataset": "1",
+    "dispute_id": 6,
+    "origin_lat": 43.040661,
+    "origin_lon": 131.870544
+  },
+  "example_05": {
+    "dataset": "1",
+    "dispute_id": 7,
+    "origin_lat": 43.040661,
+    "origin_lon": 131.870544
+  },
+  "example_06": {
+    "dataset": "1",
+    "dispute_id": 20,
+    "origin_lat": 43.040661,
+    "origin_lon": 131.870544
+  },
+  "example_07": {
+    "dataset": "1",
+    "dispute_id": 21,
+    "origin_lat": 43.040661,
+    "origin_lon": 131.870544
+  },
+  "example_08": {
+    "dataset": "1",
+    "dispute_id": 25,
+    "origin_lat": 43.040661,
+    "origin_lon": 131.870544
+  },
+  "example_09": {
+    "dataset": "1",
+    "dispute_id": 28,
+    "origin_lat": 43.040661,
+    "origin_lon": 131.870544
+  },
+  "example_10": {
+    "dataset": "1",
+    "dispute_id": 31,
+    "origin_lat": 43.040661,
+    "origin_lon": 131.870544
+  },
+  "example_11": {
+    "dataset": "3",
+    "dispute_id": 13,
+    "origin_lat": 47.3125,
+    "origin_lon": 40.321095
+  },
+  "example_12": {
+    "dataset": "3",
+    "dispute_id": 24,
+    "origin_lat": 47.3125,
+    "origin_lon": 40.321095
+  },
+  "example_13": {
+    "dataset": "Владимир Мономах",
+    "dispute_id": 32,
+    "origin_lat": 42.89674,
+    "origin_lon": 132.360519
+  },
+  "example_14": {
+    "dataset": "Владимир Мономах",
+    "dispute_id": 36,
+    "origin_lat": 42.89674,
+    "origin_lon": 132.360519
+  },
+  "example_15": {
+    "dataset": "Владимир Мономах",
+    "dispute_id": 38,
+    "origin_lat": 42.89674,
+    "origin_lon": 132.360519
+  },
+  "example_16": {
+    "dataset": "Капитан Афанасьев",
+    "dispute_id": 32,
+    "origin_lat": 47.083015,
+    "origin_lon": 39.517056
+  },
+  "example_17": {
+    "dataset": "Маяк",
+    "dispute_id": 16,
+    "origin_lat": 55.761234,
+    "origin_lon": 49.077511
+  },
+  "example_18": {
+    "dataset": "Маяк",
+    "dispute_id": 18,
+    "origin_lat": 55.761234,
+    "origin_lon": 49.077511
+  },
+  "example_19": {
+    "dataset": "Путейский-14",
+    "dispute_id": 18,
+    "origin_lat": 55.674114,
+    "origin_lon": 37.71072
+  }
+}
