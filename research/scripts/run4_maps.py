@@ -1,9 +1,9 @@
 """Четвёртый заход: карты самых длинных ошибок двух лучших вариантов при единых настройках.
 
-Запуск из корня проекта: ``python research/scripts/run4_maps.py``. Варианты: градиентный бустинг со спутниками и
-водой (режим ``common``, модель обучена на частях разработки трёх судов) и фильтр Калмана с повторным захватом со
-спутниками и водой (режим ``fixed``). Ошибки — на отложенной части. Результат — ``research/figures_4/err_*.png`` и
-``README.md``.
+Запуск из корня проекта: ``python research/scripts/run4_maps.py``. Варианты: градиентный бустинг (режим
+``common``, модель обучена на частях разработки трёх судов) и фильтр Калмана с повторным захватом (режим
+``fixed``) — со спутниками и водой и только по координатам. Ошибки — на отложенной части. Результат —
+``research/figures_4/err_*.png`` и ``README.md``.
 """
 
 from __future__ import annotations
@@ -41,10 +41,15 @@ KINDS = (
 )
 
 
-def boosting_masks(tracks: list) -> list[np.ndarray]:
-    """Маски единой модели бустинга со спутниками и водой, обученной на частях разработки трёх судов."""
+def boosting_masks(tracks: list, sensors: bool = True) -> list[np.ndarray]:
+    """Маски единой модели бустинга, обученной на частях разработки трёх судов.
+
+    Args:
+        tracks: Ряды трёх судов.
+        sensors: Добавлять ли спутники и воду к координатным признакам.
+    """
     tables = [
-        pd.concat([build_features(track, lookahead=True, sensors=True), automaton_features(track)], axis=1)
+        pd.concat([build_features(track, lookahead=True, sensors=sensors), automaton_features(track)], axis=1)
         for track in tracks
     ]
     rng = np.random.default_rng(common.SEED)
@@ -68,18 +73,26 @@ def main() -> None:
     common.FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     tracks = [common.full_track(vessel) for vessel in common.LABELED_SETS]
     dual_params = methods.MANUAL_SIGMA | methods.DUAL_FIXED | {"water_mode": "candidate"}
+    dual_coords_params = methods.MANUAL_SIGMA | methods.DUAL_FIXED
     variants = (
-        ("boost", "бустинг, единая модель, спутники и вода", boosting_masks(tracks)),
+        ("boost", "бустинг, единая модель, спутники и вода", boosting_masks(tracks, sensors=True)),
         (
             "dual",
             "фильтр с повторным захватом, заданные значения, спутники и вода",
             [methods.run_dual(track, dual_params, True)[1] for track in tracks],
         ),
+        ("boost_coords", "бустинг, единая модель, координаты", boosting_masks(tracks, sensors=False)),
+        (
+            "dual_coords",
+            "фильтр с повторным захватом, заданные значения, координаты",
+            [methods.run_dual(track, dual_coords_params, False)[1] for track in tracks],
+        ),
     )
     lines = [
         "# Карты ошибок четвёртого захода",
         "",
-        "Самые длинные ошибки двух лучших вариантов при единых настройках на отложенной части ($t\\ge0.7T$).",
+        "Самые длинные ошибки двух лучших вариантов со спутниками и водой и вариантов без спутников и воды "
+        "при единых настройках на отложенной части ($t\\ge0.7T$).",
         "Чёрным — участок ошибки, до и после — по 30 минут ряда. Вопрос к картам: пропуск — действительно аномалия?",
         "срабатывание — действительно штатная точка?",
         "",
@@ -108,7 +121,11 @@ def main() -> None:
                 lines.append(
                     f"| `{file}` | {name} | {track.name} | {label} | {day:.2f} | {hours:.1f} | {last - first + 1} |"
                 )
-    (common.FIGURES_DIR / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    readme_path = common.FIGURES_DIR / "README.md"
+    existing = readme_path.read_text(encoding="utf-8") if readme_path.is_file() else ""
+    marker = existing.find("\n## ")
+    tail = existing[marker:] if marker >= 0 else ""
+    readme_path.write_text("\n".join(lines) + "\n" + tail, encoding="utf-8")
     print("\n".join(lines))
 
 
