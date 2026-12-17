@@ -1,6 +1,6 @@
 """Глубокое обучение на частях разработки: модели разметки ряда, прогноз шага без разметки, предобучение.
 
-Запуск из корня проекта: ``python research/scripts/run_deep.py``. Результат — ``research/results/deep.csv``.
+Запуск из корня проекта: ``python research/scripts/run_deep.py``. Результат — ``research/results/run_1/deep.csv``.
 """
 
 from __future__ import annotations

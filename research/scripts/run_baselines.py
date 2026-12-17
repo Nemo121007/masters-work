@@ -1,6 +1,6 @@
 """Базовые линии проекта на частях разработки: фильтры ИС и фильтры Калмана в трёх режимах настройки.
 
-Запуск из корня проекта: ``python research/scripts/run_baselines.py``. Результат — ``research/results/baselines.csv``.
+Запуск из корня проекта: ``python research/scripts/run_baselines.py``. Результат — ``research/results/run_1/baselines.csv``.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Собирает и выполняет сводный блокнот второго прогона ``research/notebooks/results_overview_2.ipynb``.
+"""Собирает и выполняет сводный блокнот второго прогона ``research/runs/run_2/results_overview_2.ipynb``.
 
 Запуск из корня проекта: ``python research/scripts/build_overview_2.py`` (нужны пакеты nbformat и nbclient).
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 import nbformat
 from nbclient import NotebookClient
 
-NOTEBOOK_PATH = Path(__file__).resolve().parents[1] / "notebooks" / "results_overview_2.ipynb"
+NOTEBOOK_PATH = Path(__file__).resolve().parents[1] / "runs" / "run_2" / "results_overview_2.ipynb"
 
 INTRO = """# Онлайн-детекция аномалий GPS-телеметрии судов: сводка второго прогона
 
@@ -33,7 +33,7 @@ path_root = Path.cwd().parents[1]
 if str(path_root) not in sys.path:
     sys.path.insert(0, str(path_root))
 
-RESULTS_DIR = path_root / "research" / "results_2"
+RESULTS_DIR = path_root / "research" / "results" / "run_2"
 DEV_EXPERIMENTS = ("baselines", "filters", "changepoint", "ml", "unsupervised", "deep")
 pd.set_option("display.max_colwidth", 90)
 pd.set_option("display.max_rows", 250)"""
@@ -187,7 +187,7 @@ def main() -> None:
     for kind, source in CELLS:
         maker = nbformat.v4.new_markdown_cell if kind == "md" else nbformat.v4.new_code_cell
         notebook.cells.append(maker(source))
-    NOTEBOOK_PATH.parent.mkdir(exist_ok=True)
+    NOTEBOOK_PATH.parent.mkdir(parents=True, exist_ok=True)
     NotebookClient(
         notebook, timeout=900, kernel_name="python3", resources={"metadata": {"path": str(NOTEBOOK_PATH.parent)}}
     ).execute()

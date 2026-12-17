@@ -1,4 +1,4 @@
-# Окружение исследования: все кэши и временные файлы — внутри проекта (research/BRIEF.md, раздел 5).
+# Окружение исследования: все кэши и временные файлы — внутри проекта (research/runs/run_1/BRIEF.md, раздел 5).
 # Использование: source research/env.sh (из корня проекта).
 export PROJECT_ROOT="$(pwd)"
 export TMPDIR="$PROJECT_ROOT/research/tmp"

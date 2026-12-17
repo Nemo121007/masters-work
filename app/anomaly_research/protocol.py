@@ -19,8 +19,8 @@ from app.anomaly_research.metrics import (
     type_recalls,
 )
 
-# Результаты второго прогона — в отдельном каталоге; таблицы первого прогона (research/results) не меняются.
-RESULTS_DIR = PROJECT_ROOT / "research" / "results_2"
+# Результаты второго прогона — в отдельном каталоге; таблицы первого прогона (research/results/run_1) не меняются.
+RESULTS_DIR = PROJECT_ROOT / "research" / "results" / "run_2"
 TRAIN_END_SHARE = 0.4
 HOLDOUT_SHARE = 0.7
 MAX_DECISION_LAG_S = 300.0
@@ -184,7 +184,7 @@ def result_rows(
 
 
 def save_results(rows: list[dict[str, object]], experiment: str) -> Path:
-    """Записывает строки результатов в ``research/results/<experiment>.csv`` (файл перезаписывается).
+    """Записывает строки результатов в ``research/results/run_2/<experiment>.csv`` (файл перезаписывается).
 
     Args:
         rows: Строки ``result_rows``.

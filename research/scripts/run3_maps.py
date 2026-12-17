@@ -1,7 +1,7 @@
 """Карты третьего захода для просмотра пользователем: серии дублей координат и выбросы невязки в штатном ходу.
 
-Запуск из корня проекта: ``python research/scripts/run3_maps.py``. Результат — ``research/figures_3/*.png`` и
-подписи в ``research/figures_3/README.md``. Эпизоды выбросов читаются из ``research/results_3/noise_outliers.csv``
+Запуск из корня проекта: ``python research/scripts/run3_maps.py``. Результат — ``research/figures/run_3/*.png`` и
+подписи в ``research/figures/run_3/README.md``. Эпизоды выбросов читаются из ``research/results/run_3/noise_outliers.csv``
 (``run3_noise.py fit``); без этого файла строятся только карты дублей.
 """
 

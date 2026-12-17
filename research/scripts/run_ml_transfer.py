@@ -1,7 +1,7 @@
 """Перенос и объём разметки для градиентного бустинга: малый набор признаков, двойной фильтр, кривая обучения.
 
 Запуск из корня проекта: ``python research/scripts/run_ml_transfer.py``. Результат —
-``research/results/ml_transfer.csv``.
+``research/results/run_1/ml_transfer.csv``.
 """
 
 from __future__ import annotations

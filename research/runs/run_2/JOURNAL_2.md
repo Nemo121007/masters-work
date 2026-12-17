@@ -1,8 +1,8 @@
 # Журнал второго (уточнённого) прогона исследования
 
-Бриф — `research/BRIEF_2.md` (правила первого брифа `research/BRIEF.md` в силе). Ветка — `fable-research-2` (от
+Бриф — `research/runs/run_2/BRIEF_2.md` (правила первого брифа `research/runs/run_1/BRIEF.md` в силе). Ветка — `fable-research-2` (от
 `fable-research`, коммит ba65533). Окружение — `source research/env.sh`. Результаты второго прогона —
-`research/results_2/`, рисунки — `research/figures_2/`; файлы первого прогона не меняются.
+`research/results/run_2/`, рисунки — `research/figures/run_2/`; файлы первого прогона не меняются.
 
 ## 2026-12-05. Запись 1. Что изменилось
 
@@ -22,7 +22,7 @@
 
 ## 2026-12-05. Запись 2. Аудит данных и исправления протокола (до экспериментов)
 
-Файлы: `research/scripts/audit_data.py`, `research/results_2/audit.csv`, `app/anomaly_research/{data,metrics,protocol}.py`.
+Файлы: `research/scripts/audit_data.py`, `research/results/run_2/audit.csv`, `app/anomaly_research/{data,metrics,protocol}.py`.
 
 Профиль наборов (доля времени — каждой записи интервал до следующей, разрывы больше 10 минут не учитываются;
 ход — скорость больше 1 м/с по смещению за 6 точек, стоянка — меньше 0.3 м/с):
@@ -77,7 +77,7 @@
 
 ## 2026-12-05. Запись 3. Признак воды по судам; варианты учёта воды; литература
 
-Файлы: `research/scripts/water_check.py`, `research/results_2/water_check.csv`, `research/figures_2/water_*.png`,
+Файлы: `research/scripts/water_check.py`, `research/results/run_2/water_check.csv`, `research/figures/run_2/water_*.png`,
 `app/anomaly_research/filters.py`, `research/LITERATURE.md` (раздел «Второй прогон»).
 
 ### Признак воды на неразмеченных судах
@@ -163,7 +163,7 @@ et al. — пример, а не предел; две неверно описа�
 
 ## 2026-12-05. Запись 4. Повтор семейств: базовые линии, фильтры, смена режима, машинное обучение
 
-Файлы: `research/results_2/{baselines,filters,changepoint,ml}.csv`, логи — `research/tmp/run2_*.log`.
+Файлы: `research/results/run_2/{baselines,filters,changepoint,ml}.csv`, логи — `research/tmp/run2_*.log`.
 
 Выборка `val`, стоянки в ряду. MCC по судам 1 / 2 / 3 и средний; доля эпизодов, найденных за 5 минут; ложных
 эпизодов в сутки (среднее по судам); допустимость по задержке решения (не больше 300 с на каждом судне).
@@ -223,7 +223,7 @@ own — 0.955; лучшая базовая линия — 0.772 (lovo) и 0.87 (
 
 ## 2026-12-05. Запись 5. Повтор семейств: методы без разметки и глубокое обучение
 
-Файлы: `research/results_2/{unsupervised,deep}.csv`.
+Файлы: `research/results/run_2/{unsupervised,deep}.csv`.
 
 Выборка `val`, стоянки в ряду, средний MCC (в скобках — суда 1 / 2 / 3):
 
@@ -290,7 +290,7 @@ own — 0.955; лучшая базовая линия — 0.772 (lovo) и 0.87 (
 
 ## 2026-12-05. Запись 7. Отложенная часть (два варианта) и неразмеченные суда
 
-Файлы: `research/results_2/{holdout,holdout_b,unlabeled}.csv`, логи — `research/tmp/run2_final_*.log`. Расчёт шёл
+Файлы: `research/results/run_2/{holdout,holdout_b,unlabeled}.csv`, логи — `research/tmp/run2_final_*.log`. Расчёт шёл
 отдельной цепочкой `research/tmp/run2_final.sh` (первый запуск оборвался вместе с сессией до расчёта отложенной
 части; таблицы базовых линий и фильтров пересчитаны, чтобы во всех файлах были новые столбцы метрик). Методы и
 параметры после записи 6 не менялись. Замечание по журналу: записи 5 и 6 были внесены дважды (вторая пара — повтор
@@ -367,7 +367,7 @@ MCC по судам, средний и медиана; MCC без спорных
   фильтра с водой.
 - Глубокая модель (трансформер own) — 0.774: ниже бустинга и двойного фильтра с водой.
 
-### Неразмеченные суда (`research/results_2/unlabeled.csv`)
+### Неразмеченные суда (`research/results/run_2/unlabeled.csv`)
 
 - Двойной фильтр Калмана без воды: доля срабатываний 0.029–0.239, 5.6–58 эпизодов срабатывания в сутки; число
   переходов между принятыми точками быстрее 25 м/с падает с 20.8–103 тыс. до 10–4 438. Медианный фильтр: доля
@@ -384,8 +384,8 @@ MCC по судам, средний и медиана; MCC без спорных
 
 ## 2026-12-05. Запись 8. Карты, блокнот, отчёт, завершение
 
-Файлы: `research/REPORT_2.md`, `research/notebooks/results_overview_2.ipynb`, `research/scripts/build_overview_2.py`,
-`research/scripts/make_maps.py`, `research/figures_2/` (39 рисунков, подписи — `README.md`).
+Файлы: `research/runs/run_2/REPORT_2.md`, `research/runs/run_2/results_overview_2.ipynb`, `research/scripts/build_overview_2.py`,
+`research/scripts/make_maps.py`, `research/figures/run_2/` (39 рисунков, подписи — `README.md`).
 
 - Карты для пользователя: 8 неподвижных участков внутри эпизодов судна 2; по два самых длинных пропуска и ложных
   срабатывания (стоянка, штатный ход) финалиста без настройки на каждом судне; развёртки по времени шести

@@ -1,8 +1,8 @@
 # Журнал третьего захода исследования
 
-Бриф — `research/BRIEF_3.md` (правила `research/BRIEF.md` и `research/BRIEF_2.md` в силе). Ветка —
+Бриф — `research/runs/run_3/BRIEF_3.md` (правила `research/runs/run_1/BRIEF.md` и `research/runs/run_2/BRIEF_2.md` в силе). Ветка —
 `fable-research-3` (от `fable-research-2`, коммит 7c4decc). Окружение — `source research/env.sh`. Результаты —
-`research/results_3/`, рисунки — `research/figures_3/`; файлы первого и второго прогонов не меняются.
+`research/results/run_3/`, рисунки — `research/figures/run_3/`; файлы первого и второго прогонов не меняются.
 
 ## 2026-12-08. Запись 1. Цель захода и опорная точка (шаг 0)
 
@@ -10,13 +10,13 @@
 старт фильтра Калмана (шаг 2), тесты невязок Oliva et al. 2026 (шаг 3), общие параметры шума для всех судов
 (шаг 4). Данные, разметка, разбиение, метрики и ограничение задержки решения 300 с — как во втором прогоне.
 
-Файлы: `research/scripts/run3_common.py` (финалисты на произвольном ряду, запись в `results_3`),
-`research/scripts/run3_base.py`, `research/results_3/base.csv`.
+Файлы: `research/scripts/run3_common.py` (финалисты на произвольном ряду, запись в `results/run_3`),
+`research/scripts/run3_base.py`, `research/results/run_3/base.csv`.
 
 Гипотеза: текущий код ветки воспроизводит числа второго прогона. Эксперимент: пять финалистов на выборке `val`
 (режим own — настройка на обучающей выборке судна, $t<0.4T$). Результат — MCC по судам 1 / 2 / 3 и среднее:
 
-| Метод | Режим | 1 | 2 | 3 | Среднее | `results_2` |
+| Метод | Режим | 1 | 2 | 3 | Среднее | `results/run_2` |
 | --- | --- | --- | --- | --- | --- | --- |
 | Двойной фильтр Калмана | zero | 0.924 | 0.8 | 0.424 | 0.716 | 0.716 |
 | Двойной фильтр Калмана + вода на уровне кандидата | zero | 0.924 | 0.776 | 0.912 | 0.87 | 0.87 |
@@ -29,7 +29,7 @@
 ## 2026-12-08. Запись 2. Подряд идущие дубли координат (шаг 1)
 
 Файлы: `app/anomaly_research/data.py` (`duplicate_keep_mask`), `research/scripts/run3_duplicates.py`,
-`research/results_3/duplicates_audit.csv`, `duplicates_series.csv`, `duplicates_far.csv`, `duplicates_rules.csv`.
+`research/results/run_3/duplicates_audit.csv`, `duplicates_series.csv`, `duplicates_far.csv`, `duplicates_rules.csv`.
 
 Гипотеза пользователя: «далёкие» аномалии, отсекаемые коротким интервалом или неподтверждённым кандидатом, состоят
 из подряд идущих точек с полностью совпадающими координатами; их можно удалять из ряда до детектора.
@@ -120,7 +120,7 @@ MCC по судам; «оставшиеся» — метрики по остав
 
 Файлы: `app/anomaly_research/baselines.py` (`kalman_change_points`, параметр `start_speed_limit`),
 `app/anomaly_research/filters.py` (`dual_kalman_detector`, параметр `start_speed_limit_mps`),
-`research/scripts/run3_start.py`, `research/results_3/start.csv`, `start_counts.csv`.
+`research/scripts/run3_start.py`, `research/results/run_3/start.csv`, `start_counts.csv`.
 
 Гипотеза: интервал фильтра Калмана или кандидат двойного фильтра, начатый с аномальной точки, получает ложную
 скорость; если требовать достоверного старта (скорость стартовой пары не выше предела и согласованная третья
@@ -161,7 +161,7 @@ kalman_intervals) меняется заметно: интервалы из дв�
 
 Файлы: `app/anomaly_research/filters.py` (запись нормированных невязок доверенного фильтра, параметр
 `innovations`), `app/anomaly_research/features.py` (`innovation_statistics`, `innovation_features`),
-`research/scripts/run3_innovations.py`, `research/results_3/innovations.csv`, `innovations_auc.csv`,
+`research/scripts/run3_innovations.py`, `research/results/run_3/innovations.csv`, `innovations_auc.csv`,
 `innovations_null.csv`.
 
 Статья (arXiv 2604.17572v1, прочитан полный текст в HTML вспомогательным агентом; данные проекта не передавались).
@@ -238,7 +238,7 @@ $\sigma_{acc}=0.03$, $\sigma_{meas}=5$; окна 10 и 30 точек — 100 и 
 ## 2026-12-08. Запись 5. Общие параметры шума для всех судов (шаг 4)
 
 Файлы: `app/anomaly_research/baselines.py` (`prepare_segments`, `segment_innovations`, `fit_kalman_robust`),
-`research/scripts/run3_noise.py`, `research/results_3/noise_fits.csv`, `noise_speed.csv`, `noise_axes.csv`,
+`research/scripts/run3_noise.py`, `research/results/run_3/noise_fits.csv`, `noise_speed.csv`, `noise_axes.csv`,
 `noise_outliers.csv`, `noise_params.json`, `noise.csv`, `noise_tau.csv`, `noise_tau_grid.csv`.
 
 Гипотеза пользователя: шум движения $\sigma_{acc}$ и шум датчика $\sigma_{meas}$ у судов схожи; видимый разброс
@@ -327,7 +327,7 @@ $\sigma_{meas}=1.156$ м. Оценки по частям разработки д
 шумами согласован в среднем, но доля выбросов 3–6% остаётся; вывод записи 4 не меняется.
 
 Возможные ошибки разметки: эпизоды выбросов невязки внутри штатного хода — `noise_outliers.csv` (1 495 / 468 / 525
-эпизодов; 7 494 / 2 009 / 3 801 точка). Карты — `research/figures_3/label_*.png`. Разметка не менялась.
+эпизодов; 7 494 / 2 009 / 3 801 точка). Карты — `research/figures/run_3/label_*.png`. Разметка не менялась.
 
 Решение. Гипотеза подтверждена для шума датчика; параметры фильтра можно задать общими для судов. Выигрыша
 в качестве общие оценённые параметры не дают, но снимают подбор по судну: набор «общие шумы, общий порог» идёт
@@ -352,15 +352,15 @@ $\sigma_{meas}=1.156$ м. Оценки по частям разработки д
 Не идут в финальную проверку: достоверный старт (запись 3) и тесты невязок (запись 4) — без выигрыша; оценённые
 шумы с порогом 13.8 — хуже базы; безусловное удаление дублей — стирает стоянки.
 
-Сравнение — с числами второго прогона (`research/results_2/holdout.csv`, `holdout_b.csv`). Вариант (б): блоки 2–5,
+Сравнение — с числами второго прогона (`research/results/run_2/holdout.csv`, `holdout_b.csv`). Вариант (б): блоки 2–5,
 как во втором прогоне; для вариантов 1–3 отдельно приводятся блоки 3–5 ($t\ge0.4T$), потому что блок 2 входит
 в данные, по которым оценены общие параметры.
 
 ## 2026-12-08. Запись 7. Финальная проверка и неразмеченные суда (шаг 5)
 
-Файлы: `research/scripts/run3_holdout.py`, `research/results_3/holdout.csv`, `holdout_b.csv`;
-`research/scripts/run3_unlabeled.py`, `research/results_3/unlabeled.csv`; `research/scripts/run3_maps.py`,
-`research/figures_3/`.
+Файлы: `research/scripts/run3_holdout.py`, `research/results/run_3/holdout.csv`, `holdout_b.csv`;
+`research/scripts/run3_unlabeled.py`, `research/results/run_3/unlabeled.csv`; `research/scripts/run3_maps.py`,
+`research/figures/run_3/`.
 
 Кандидаты — запись 6. MCC на отложенной части (вариант (а)) и средний по блокам (вариант (б)); под каждым
 кандидатом — соответствующий метод второго прогона:
@@ -407,4 +407,4 @@ $\sigma_{meas}=1.156$ м. Оценки по частям разработки д
   возврате из аномального участка на стоянку, и после пропуска записей. Без разметки проверить нельзя; правило
   надёжно только там, где скачок — тысячи километров (судно 1, `test_1`).
 
-Решение: рекомендации второго прогона не меняются. Отчёт — `research/REPORT_3.md`.
+Решение: рекомендации второго прогона не меняются. Отчёт — `research/runs/run_3/REPORT_3.md`.

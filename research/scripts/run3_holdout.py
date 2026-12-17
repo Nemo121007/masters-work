@@ -1,10 +1,10 @@
 """Финальная проверка третьего захода: кандидаты на отложенной части размеченных наборов.
 
 Запуск из корня проекта: ``python research/scripts/run3_holdout.py``. Результат —
-``research/results_3/holdout.csv`` (вариант ``a`` — отложенная часть, время не меньше 0.7 наибольшего времени
+``research/results/run_3/holdout.csv`` (вариант ``a`` — отложенная часть, время не меньше 0.7 наибольшего времени
 набора) и ``holdout_b.csv`` (вариант ``b`` — блоки 2–5 из пяти равных по времени). Кандидаты и их параметры
-зафиксированы в ``research/JOURNAL_3.md`` (запись 6) до расчёта; числа второго прогона для сравнения —
-``research/results_2/holdout.csv`` и ``holdout_b.csv``.
+зафиксированы в ``research/runs/run_3/JOURNAL_3.md`` (запись 6) до расчёта; числа второго прогона для сравнения —
+``research/results/run_2/holdout.csv`` и ``holdout_b.csv``.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ JUMP_SPEED_MPS = 25.0
 COMMON_LABEL = ", общие оценённые параметры"
 JUMP_LABEL = ", без серий дублей после скачка"
 STANDS = "keep"
-SECOND_DIR = common.PROJECT_ROOT / "research" / "results_2"
+SECOND_DIR = common.PROJECT_ROOT / "research" / "results" / "run_2"
 COMPARED = {
     common.DUAL_ZERO + COMMON_LABEL: (common.DUAL_ZERO, "zero"),
     common.DUAL_WATER + COMMON_LABEL: (common.DUAL_WATER, "zero"),

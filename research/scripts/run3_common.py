@@ -36,8 +36,8 @@ from app.anomaly_research.protocol import (  # noqa: E402  pylint: disable=wrong
     sample_mask,
 )
 
-RESULTS_DIR = PROJECT_ROOT / "research" / "results_3"
-FIGURES_DIR = PROJECT_ROOT / "research" / "figures_3"
+RESULTS_DIR = PROJECT_ROOT / "research" / "results" / "run_3"
+FIGURES_DIR = PROJECT_ROOT / "research" / "figures" / "run_3"
 SEED = 0
 MAX_TRAIN_POINTS = 150_000
 DECISION_LAG_S = 300.0
@@ -72,7 +72,7 @@ def mcc_of(predicted: np.ndarray, truth: np.ndarray) -> float:
 
 
 def save_table(rows: list[dict[str, object]], experiment: str) -> Path:
-    """Записывает строки результатов в ``research/results_3/<experiment>.csv`` (файл перезаписывается).
+    """Записывает строки результатов в ``research/results/run_3/<experiment>.csv`` (файл перезаписывается).
 
     Args:
         rows: Строки таблицы.

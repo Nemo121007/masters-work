@@ -32,8 +32,8 @@ from app.anomaly_research.data import (  # noqa: E402  pylint: disable=wrong-imp
 )
 from app.anomaly_research.protocol import evaluate_subset  # noqa: E402  pylint: disable=wrong-import-position
 
-RESULTS_DIR = PROJECT_ROOT / "research" / "results_4"
-FIGURES_DIR = PROJECT_ROOT / "research" / "figures_4"
+RESULTS_DIR = PROJECT_ROOT / "research" / "results" / "run_4"
+FIGURES_DIR = PROJECT_ROOT / "research" / "figures" / "run_4"
 PARTS_DIR = PROJECT_ROOT / "research" / "tmp" / "run4"
 SPLITS = ("val", "holdout", "block2", "block3", "block4", "block5")
 STANDS = "keep"
@@ -201,7 +201,7 @@ def save_part(rows: list[dict[str, object]], name: str) -> Path:
 
 
 def collect(prefix: str, experiment: str) -> pd.DataFrame:
-    """Собирает временные файлы с префиксом ``prefix`` в ``research/results_4/<experiment>.csv``.
+    """Собирает временные файлы с префиксом ``prefix`` в ``research/results/run_4/<experiment>.csv``.
 
     Args:
         prefix: Префикс имён временных файлов.

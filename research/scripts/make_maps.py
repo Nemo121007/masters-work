@@ -1,7 +1,7 @@
 """Карты для просмотра пользователем: неподвижные участки судна 2 и характерные ошибки финалиста.
 
-Запуск из корня проекта: ``python research/scripts/make_maps.py``. Результат — ``research/figures_2/still_2_*.png``
-и подписи в ``research/figures_2/README.md`` (дописываются скриптами карт).
+Запуск из корня проекта: ``python research/scripts/make_maps.py``. Результат — ``research/figures/run_2/still_2_*.png``
+и подписи в ``research/figures/run_2/README.md`` (дописываются скриптами карт).
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from app.anomaly_research.metrics import (
 from app.anomaly_research import filters  # noqa: E402  pylint: disable=wrong-import-position
 from app.anomaly_research.protocol import dev_track, sample_mask  # noqa: E402  pylint: disable=wrong-import-position
 
-FIGURES_DIR = Path(__file__).resolve().parents[1] / "figures_2"
+FIGURES_DIR = Path(__file__).resolve().parents[1] / "figures" / "run_2"
 CONTEXT_S = 3 * 3600.0
 N_SEGMENTS = 8
 ERRORS_PER_KIND = 2

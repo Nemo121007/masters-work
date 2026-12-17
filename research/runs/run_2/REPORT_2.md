@@ -1,9 +1,9 @@
 # Онлайн-детекция аномалий GPS-телеметрии судов: отчёт второго (уточнённого) прогона
 
-Бриф — `research/BRIEF_2.md`; ход работы — `research/JOURNAL_2.md`; таблицы — `research/results_2/`; сводный
-блокнот — `research/notebooks/results_overview_2.ipynb`; карты для просмотра — `research/figures_2/` (подписи и
-вопросы — `research/figures_2/README.md`); литература — `research/LITERATURE.md`, раздел «Второй прогон». Ветка —
-`fable-research-2`. Отчёт первого прогона — `research/REPORT.md`.
+Бриф — `research/runs/run_2/BRIEF_2.md`; ход работы — `research/runs/run_2/JOURNAL_2.md`; таблицы — `research/results/run_2/`; сводный
+блокнот — `research/runs/run_2/results_overview_2.ipynb`; карты для просмотра — `research/figures/run_2/` (подписи и
+вопросы — `research/figures/run_2/README.md`); литература — `research/LITERATURE.md`, раздел «Второй прогон». Ветка —
+`fable-research-2`. Отчёт первого прогона — `research/runs/run_1/REPORT.md`.
 
 Фильтр Калмана с повторным захватом — два фильтра постоянной скорости: доверенный ведёт принятую траекторию,
 кандидатный — траекторию из отвергнутых точек; кандидат, набравший гладкий достижимый участок, заменяет доверенный.
@@ -194,7 +194,7 @@
 20 км), у размеченного судна 2 — падает. `test_1` проходит тысячи километров и пересекает 180-й меридиан — судно
 морское; гипотеза — для моря в OSM нет полигонов воды. Пересечение меридиана на срабатывания не влияет.
 
-Методы без настройки и без воды (`research/results_2/unlabeled.csv`):
+Методы без настройки и без воды (`research/results/run_2/unlabeled.csv`):
 
 | Метод | Доля срабатываний | Эпизодов срабатывания в сутки | Переходов быстрее 25 м/с между принятыми точками |
 | --- | --- | --- | --- |
@@ -224,7 +224,7 @@
 6. Разметка: единое правило для неподвижных участков внутри эпизодов (судно 2) и для стоянок у берега вне
    полигона воды (судно 3); до этого сравнение по MCC дополнять MCC без спорных точек и событийными метриками.
 
-## 8. Вопросы пользователю (карты — `research/figures_2/`)
+## 8. Вопросы пользователю (карты — `research/figures/run_2/`)
 
 1. Признак воды на неразмеченных судах (`water_test_*.png`): гладкий ход почти весь «вне воды». Для этих районов
    нет полигонов (суда морские?) или признак в файлах `test_*` посчитан иначе (столбец `in_water` вместо
@@ -252,4 +252,4 @@
 Воспроизведение: `source research/env.sh`; `python research/scripts/audit_data.py`; затем `run_baselines.py`,
 `run_filters.py`, `run_changepoint.py`, `run_ml.py`, `run_unsupervised.py`, `run_deep.py`, `run_ml_transfer.py`,
 `run_holdout.py a`, `run_holdout.py b`, `run_unlabeled.py`, `water_check.py`, `make_maps.py`, `build_overview_2.py`
-(все — из корня проекта, результаты — `research/results_2/`).
+(все — из корня проекта, результаты — `research/results/run_2/`).

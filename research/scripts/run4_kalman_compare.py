@@ -1,7 +1,7 @@
 """S-08: сравнение двухфильтровой схемы Калмана с базовым Калманом, интервалами и baseline.
 
 Запуск из корня проекта: ``python research/scripts/run4_kalman_compare.py``. Результат —
-``research/results_4/kalman_compare.csv``.
+``research/results/run_4/kalman_compare.csv``.
 
 Параметры Калмана (``sigma_acc``, ``sigma_meas``, ``speed_limit``, ``tau``, ``min_points``) подбираются
 на обучающей части каждого судна ($t<0.4T$) методом ``fit_kalman_baseline`` и одинаковы для трёх

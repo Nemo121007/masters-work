@@ -2,7 +2,7 @@
 
 Запуск из корня проекта: ``python research/scripts/run3_duplicates.py [audit|rules]``; без аргумента — обе части.
 Результаты —
-``research/results_3/duplicates_audit.csv`` (доли дублей по наборам и группам точек),
+``research/results/run_3/duplicates_audit.csv`` (доли дублей по наборам и группам точек),
 ``duplicates_series.csv`` (серии дублей), ``duplicates_far.csv`` («далёкие» аномалии) и
 ``duplicates_rules.csv`` (финалисты на рядах с удалёнными дублями, выборка ``val``).
 """

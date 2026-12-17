@@ -1,7 +1,7 @@
 """Четвёртый заход: сводные таблицы отчёта — сравнение методов при единых настройках и цена общих настроек.
 
-Запуск из корня проекта: ``python research/scripts/run4_report.py``. Читает ``research/results_4/filters.csv``,
-``ml.csv``, ``deep.csv`` и таблицы прежних заходов; пишет ``research/results_4/summary.csv`` (средний и наименьший
+Запуск из корня проекта: ``python research/scripts/run4_report.py``. Читает ``research/results/run_4/filters.csv``,
+``ml.csv``, ``deep.csv`` и таблицы прежних заходов; пишет ``research/results/run_4/summary.csv`` (средний и наименьший
 по судам MCC на выборке ``val``, отложенной части и блоках 2–5) и ``price.csv`` (те же методы с настройкой на своём
 судне или без настройки в прежних заходах) и печатает их в виде таблиц Markdown.
 """
@@ -25,7 +25,7 @@ BOUNDED = "Фильтр Калмана с интервалами, огранич
 OLD = common.PROJECT_ROOT / "research"
 # Метод, набор признаков и режим четвёртого захода → режим, название метода в прежних заходах и таблицы
 # (выборка val, отложенная часть, блоки); None — в прежних заходах выборка не считалась.
-SECOND = ("results_2/{}.csv", "results_2/holdout.csv", "results_2/holdout_b.csv")
+SECOND = ("results/run_2/{}.csv", "results/run_2/holdout.csv", "results/run_2/holdout_b.csv")
 REFERENCES = {
     (DUAL, common.COORDS, "fixed"): ("zero", "Двойной фильтр Калмана", "filters"),
     (DUAL, common.SENSORS, "fixed"): ("zero", "Двойной фильтр Калмана + вода на уровне кандидата", "filters"),
@@ -53,7 +53,7 @@ REFERENCES = {
     ("Фильтры спутников и воды", common.SENSORS, "fixed"): ("zero", "Фильтры спутников и воды", "baselines"),
 }
 VAL_OVERRIDES = {
-    "Трансформер (спутники и вода, без задержки)": ("results_2/deep.csv", "Трансформер, спутники и вода, без задержки"),
+    "Трансформер (спутники и вода, без задержки)": ("results/run_2/deep.csv", "Трансформер, спутники и вода, без задержки"),
 }
 
 

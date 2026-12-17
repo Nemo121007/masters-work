@@ -3,7 +3,7 @@
 Запуск из корня проекта: ``python research/scripts/run4_maps.py``. Варианты: градиентный бустинг (режим
 ``common``, модель обучена на частях разработки трёх судов) и фильтр Калмана с повторным захватом (режим
 ``fixed``) — со спутниками и водой и только по координатам. Ошибки — на отложенной части. Результат —
-``research/figures_4/err_*.png`` и ``README.md``.
+``research/figures/run_4/err_*.png`` и ``README.md``.
 """
 
 from __future__ import annotations

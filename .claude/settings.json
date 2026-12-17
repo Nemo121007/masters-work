@@ -16,7 +16,7 @@
       "Bash(file *)"
     ],
     "ask": [
-      "Edit(**/report/report_tex/old_report.tex)",
+      "Edit(**/report/archive/old_report.tex)",
       "Edit(**/docs/notes/methods.md)",
       "Bash(.venv/bin/pip *)",
       "Bash(~/.local/bin/uv pip *)",

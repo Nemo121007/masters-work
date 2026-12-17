@@ -200,7 +200,7 @@ $$
 
 Обучение по разметке не выполняется: параметры $\sigma_{\mathrm{acc}}$, $\sigma_{\mathrm{meas}}$, $\tau$, $c$, $v_{\mathrm{init}}$, $v_{\mathrm{reach}}$, $\delta_{\mathrm{m}}$ и $T_{\mathrm{conf}}$ задаются вручную и переносятся на тестовую выборку без изменений. При выборе конфигурации по обучающей выборке правило подтверждения и проверка достижимости не подгоняются под тестовую выборку.
 
-**Источник:** схема исследования; реализация — `app/anomaly_research/filters.py` (`dual_kalman_detector`), отчёты `research/REPORT_4.md`, `research/REPORT_3.md`.
+**Источник:** схема исследования; реализация — `app/anomaly_research/filters.py` (`dual_kalman_detector`), отчёты `research/runs/run_4/REPORT_4.md`, `research/runs/run_3/REPORT_3.md`.
 
 # Калмановский фильтр с интервалами
 

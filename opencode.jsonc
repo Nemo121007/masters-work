@@ -22,7 +22,7 @@
     },
     "edit": {
       "*": "allow",
-      "*report/report_tex/old_report.tex": "ask",
+      "*report/archive/old_report.tex": "ask",
       "*docs/notes/methods.md": "ask"
     },
     "task": {

@@ -1,6 +1,6 @@
 """Кинематические правила и фильтры состояния на частях разработки.
 
-Запуск из корня проекта: ``python research/scripts/run_filters.py``. Результат — ``research/results/filters.csv``.
+Запуск из корня проекта: ``python research/scripts/run_filters.py``. Результат — ``research/results/run_1/filters.csv``.
 """
 
 from __future__ import annotations

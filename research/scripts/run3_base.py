@@ -1,7 +1,7 @@
 """Шаг 0 третьего захода: финалисты второго прогона на текущем коде, выборка ``val``.
 
-Запуск из корня проекта: ``python research/scripts/run3_base.py``. Результат — ``research/results_3/base.csv``;
-числа сверяются с ``research/results_2`` и служат базой сравнения для шагов 1–3.
+Запуск из корня проекта: ``python research/scripts/run3_base.py``. Результат — ``research/results/run_3/base.csv``;
+числа сверяются с ``research/results/run_2`` и служат базой сравнения для шагов 1–3.
 """
 
 from __future__ import annotations

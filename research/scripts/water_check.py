@@ -1,7 +1,7 @@
 """Проверка признака воды по судам: что происходит на участках «вне воды».
 
 Запуск из корня проекта: ``python research/scripts/water_check.py``. Результат —
-``research/results_2/water_check.csv`` и карты ``research/figures_2/water_<набор>.png``.
+``research/results/run_2/water_check.csv`` и карты ``research/figures/run_2/water_<набор>.png``.
 
 Идея: аномалии — случайные прыжки и хаотичное дрожание; гладкий ход с обычной скоростью — штатный. Двойной фильтр
 Калмана (без признака воды) отделяет кинематически правдоподобные точки. Если правдоподобный ход большей частью
@@ -114,8 +114,8 @@ def check(name: str) -> dict[str, object]:
     axis.legend(markerscale=8)
     axis.set_aspect("equal", adjustable="datalim")
     figure.tight_layout()
-    (RESEARCH_DIR / "figures_2").mkdir(exist_ok=True)
-    figure.savefig(RESEARCH_DIR / "figures_2" / f"water_{name}.png", dpi=70)
+    (RESEARCH_DIR / "figures" / "run_2").mkdir(parents=True, exist_ok=True)
+    figure.savefig(RESEARCH_DIR / "figures" / "run_2" / f"water_{name}.png", dpi=70)
     plt.close(figure)
     return row
 
@@ -123,7 +123,7 @@ def check(name: str) -> dict[str, object]:
 def main() -> None:
     """Считает показатели по всем наборам и печатает таблицу."""
     table = pd.DataFrame([check(name) for name in LABELED_SETS + UNLABELED_SETS]).set_index("набор")
-    table.to_csv(RESEARCH_DIR / "results_2" / "water_check.csv", float_format="%.6g")
+    table.to_csv(RESEARCH_DIR / "results" / "run_2" / "water_check.csv", float_format="%.6g")
     pd.set_option("display.width", 250)
     print(table.T.round(3).to_string())
 

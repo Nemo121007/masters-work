@@ -1,6 +1,6 @@
 """Аудит анонимизированных наборов второго прогона: профиль каждого файла до экспериментов.
 
-Запуск из корня проекта: ``python research/scripts/audit_data.py``. Результат — ``research/results_2/audit.csv``.
+Запуск из корня проекта: ``python research/scripts/audit_data.py``. Результат — ``research/results/run_2/audit.csv``.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ MOVING_SPEED_MPS = 1.0
 STILL_SPEED_MPS = 0.3
 SPEED_LAG_POINTS = 6
 SPEED_WINDOW_S = 600.0
-RESULT_PATH = Path(__file__).resolve().parents[1] / "results_2" / "audit.csv"
+RESULT_PATH = Path(__file__).resolve().parents[1] / "results" / "run_2" / "audit.csv"
 
 
 def window_speed_mps(time_s: np.ndarray, lat: np.ndarray, lon: np.ndarray, valid: np.ndarray) -> np.ndarray:

@@ -1,13 +1,13 @@
 # Журнал исследования: онлайн-детекция аномалий GPS-телеметрии судов
 
-Бриф — `research/BRIEF.md`. Ветка — `fable-research` (от `anonymize-experiment`, коммит a71fe4c). Окружение —
+Бриф — `research/runs/run_1/BRIEF.md`. Ветка — `fable-research` (от `anonymize-experiment`, коммит a71fe4c). Окружение —
 `source research/env.sh`: кэши и временные файлы направлены в `research/cache/` и `research/tmp/`.
 
 Записи — по шаблону «гипотеза → эксперимент → результат → решение». Уточнения к брифу записываются здесь.
 
 ## 2026-12-04. Запись 1. Отложенная часть данных
 
-Ветка `fable-research`, коммит-основание a71fe4c, файлы: `research/JOURNAL.md`, `research/env.sh`.
+Ветка `fable-research`, коммит-основание a71fe4c, файлы: `research/runs/run_1/JOURNAL.md`, `research/env.sh`.
 
 До этой записи выполнено только чтение правил проекта, кода `notebooks/baseline_cascade.ipynb` и один структурный
 просмотр размеченных наборов: число строк по статусам в десяти равных долях времени, диапазоны координат, шаг
@@ -59,7 +59,7 @@
 ## 2026-12-04. Запись 2. Протокол оценки, разведка данных, базовые линии
 
 Ветка `fable-research`; файлы: `app/anomaly_research/{data,metrics,baselines,protocol}.py`,
-`research/scripts/run_baselines.py`, `research/results/baselines.csv`, `research/results/baselines_params.json`,
+`research/scripts/run_baselines.py`, `research/results/run_1/baselines.csv`, `research/results/run_1/baselines_params.json`,
 `research/LITERATURE.md`.
 
 ### Протокол (решение)
@@ -104,7 +104,7 @@
   правило застывшей позиции, правдоподобие и предел скорости совпали. Решение: базовые линии считаются модулем
   `app/anomaly_research/baselines.py`; маска «квадрат 1°» медианного фильтра отключена.
 - Эксперимент: базовые линии в трёх режимах, оба режима стоянок. Результат, `val`, стоянки в ряду, MCC по судам
-  1 / 2 / 3 и средний (полная таблица — `research/results/baselines.csv`):
+  1 / 2 / 3 и средний (полная таблица — `research/results/run_1/baselines.csv`):
 
   | Модель | Режим | 1 | 2 | 3 | Средний |
   | --- | --- | --- | --- | --- | --- |
@@ -138,7 +138,7 @@
 
 ## 2026-12-04. Запись 3. Классическое машинное обучение по причинным признакам
 
-Файлы: `app/anomaly_research/features.py`, `research/scripts/run_ml.py`, `research/results/ml.csv`.
+Файлы: `app/anomaly_research/features.py`, `research/scripts/run_ml.py`, `research/results/run_1/ml.csv`.
 
 - Гипотеза: модель по причинным признакам точки (скорости до соседей на 1–30 точек назад и вперёд, оконные
   статистики, поддержка соседями, повторы координат, число спутников, вода, выход автомата доверия) превзойдёт
@@ -197,8 +197,8 @@
 
 ## 2026-12-04. Запись 5. Кинематические правила и фильтры: итог семейства; обнаружение смены режима
 
-Файлы: `research/scripts/run_filters.py`, `research/scripts/run_changepoint.py`, `research/results/filters.csv`,
-`research/results/changepoint.csv`, `app/anomaly_research/changepoint.py`.
+Файлы: `research/scripts/run_filters.py`, `research/scripts/run_changepoint.py`, `research/results/run_1/filters.csv`,
+`research/results/run_1/changepoint.csv`, `app/anomaly_research/changepoint.py`.
 
 Результат, `val`, стоянки в ряду, MCC по судам 1 / 2 / 3 и средний (полные метрики — в файлах результатов):
 
@@ -250,7 +250,7 @@
 ## 2026-12-05. Запись 6. Глубокое обучение, методы без разметки, перенос бустинга
 
 Файлы: `app/anomaly_research/deep.py`, `research/scripts/{run_deep,run_unsupervised,run_ml_transfer}.py`,
-`research/results/{deep,unsupervised,ml_transfer}.csv`.
+`research/results/run_1/{deep,unsupervised,ml_transfer}.csv`.
 
 - Глубокое обучение. Эксперимент: причинные модели разметки ряда (GRU 2 слоя по 64, TCN с расширением 1–32,
   трансформер с окном внимания 128) на входах «шаг, время, скорость, повтор, пропуски» (и число спутников, вода);
@@ -310,13 +310,13 @@
 
 ## 2026-12-05. Запись 8. Отложенная часть и неразмеченные суда
 
-Файлы: `research/scripts/{run_holdout,run_unlabeled}.py`, `research/results/{holdout,unlabeled}.csv`.
+Файлы: `research/scripts/{run_holdout,run_unlabeled}.py`, `research/results/run_1/{holdout,unlabeled}.csv`.
 
 Отложенная часть посчитана один раз (первый запуск упал до расчётов на ошибке передачи функции в рабочие
 процессы; после исправления кэша рядов методы и параметры не менялись). Состав отложенной части со стоянками в
 ряду: судно 1 — 234 769 точек, 3 138 аномалий; судно 2 — 134 261 и 116 391 (86.7%); судно 3 — 143 404 и 12 820.
 
-MCC на отложенной части, стоянки в ряду (полные метрики — `research/results/holdout.csv`):
+MCC на отложенной части, стоянки в ряду (полные метрики — `research/results/run_1/holdout.csv`):
 
 | Метод | Режим | 1 | 2 | 3 | Средний |
 | --- | --- | --- | --- | --- | --- |
@@ -361,7 +361,7 @@ MCC на отложенной части, стоянки в ряду (полны
 - Перенос обученных моделей на невиданное судно не работает и на отложенной части (0.27–0.3).
 - RMSE на судне 2 одинаков у всех методов (около 460 км): определяется общими пропусками далёких участков.
 
-Неразмеченные суда (`test_1…7`, методы без настройки; `research/results/unlabeled.csv`):
+Неразмеченные суда (`test_1…7`, методы без настройки; `research/results/run_1/unlabeled.csv`):
 
 - Признак воды на этих судах непригоден: фильтры спутников и воды отвергают 85–100% точек шести судов из семи,
   эвристический фильтр (работает после них) — 97–100%. Любой метод с признаком воды требует проверки признака на
@@ -382,7 +382,7 @@ MCC на отложенной части, стоянки в ряду (полны
 
 ## 2026-12-05. Запись 9. Завершение
 
-Файлы: `research/REPORT.md`, `research/notebooks/results_overview.ipynb`.
+Файлы: `research/runs/run_1/REPORT.md`, `research/runs/run_1/results_overview.ipynb`.
 
 - Итоговый отчёт написан; сводный блокнот выполнен целиком (19 ячеек, без ошибок), выходы сохранены.
 - Код `app/anomaly_research/` и `research/scripts/` отформатирован `black`; `pylint` — без замечаний, кроме

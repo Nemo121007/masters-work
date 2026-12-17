@@ -1,7 +1,7 @@
 """Методы без разметки по причинным признакам: изолирующий лес и LOF, обученные на неразмеченных наборах.
 
 Запуск из корня проекта: ``python research/scripts/run_unsupervised.py``. Результат —
-``research/results/unsupervised.csv``. От разметки зависит только порог (режимы ``lovo`` и ``own``).
+``research/results/run_1/unsupervised.csv``. От разметки зависит только порог (режимы ``lovo`` и ``own``).
 """
 
 from __future__ import annotations

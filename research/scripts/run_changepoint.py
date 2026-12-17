@@ -1,7 +1,7 @@
 """Обнаружение смены режима на частях разработки: CUSUM, BOCPD, скрытая марковская модель, интервалы.
 
 Запуск из корня проекта: ``python research/scripts/run_changepoint.py``. Результат —
-``research/results/changepoint.csv``.
+``research/results/run_1/changepoint.csv``.
 """
 
 from __future__ import annotations
@@ -128,7 +128,7 @@ def bounded_intervals(vessel: str, stands: str, params: dict[str, dict[str, floa
     Args:
         vessel: Проверяемое судно.
         stands: Режим стоянок.
-        params: Параметры фильтра Калмана по режимам (``research/results/baselines_params.json``).
+        params: Параметры фильтра Калмана по режимам (``research/results/run_1/baselines_params.json``).
 
     Returns:
         Строки таблицы результатов.
